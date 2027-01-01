@@ -30,13 +30,15 @@ This change is no shift in the architecture. It changes one private rule of one 
 
 ## Decisions
 
-### D1: `known` also contains the name without `is`
+### D1: The name without `is` keeps a method as a property
 
-For each accessor, `known` gets one more name: `PropertyNames.property(name, "is")`, if the name has this prefix. The result of the accessor does not matter.
+For each accessor with the prefix `is`, the name without it, `PropertyNames.property(name, "is")`, is a guess for the name of a method. The result of the accessor does not matter. A method with such a name is not an extra.
+
+The guess is no evidence that the builder fits the class. The condition "a method of the builder has a name that the class knows, and the methods cover `data`" uses only `known`, which does not change.
 
 ```mermaid
 flowchart TD
-    M["A method of the builder"] --> C{"Does the builder<br/>cover the class?"}
+    M["A method of the builder"] --> C{"Has a method the name of a field,<br/>of an accessor or of its property,<br/>and do the methods cover the data?"}
     C -- no --> P[A property]
     C -- yes --> K{"Is its name a field, an accessor,<br/>the property of an accessor,<br/><b>or an accessor without 'is'</b>?"}
     K -- yes --> P
@@ -45,7 +47,9 @@ flowchart TD
 
 An extra is silent and a property is not. So a wrong "property" costs the author one `@Ignore`, and a wrong "extra" costs a value. The rule thus selects the property in an unclear case.
 
-`ExtraMethods.namesOf` gives the names of one accessor: its name, its property, and the name without `is`. It is a method of its own, so `ExtraMethodsSpec` tests it directly.
+The same reason excludes the guess from the evidence. A class has no data and only a derived `public String isOpen()`, and its builder has `open` and `add`. Without the guess, no method of the builder has a name that the class knows, so both are properties. With the guess as evidence, `add` becomes an extra, and `@MapAll` drops its value without a message.
+
+`ExtraMethods.nameWithoutIs` gives the guess for one accessor. It is a method of its own, so `ExtraMethodsSpec` tests it directly.
 
 *Alternative: `@MapAll` supplies each extra for which the source has an equal name.* This would also help for `tag`, but it reverses a requirement of `equal-name-mapping`, and a mapper without a `@MapAll` would still get no message for `open`. Rejected.
 
@@ -63,4 +67,3 @@ The design of `narrow-type-seam` states that a real `@lombok.Builder` on a gener
 
 - [A mapper gets a new error for a method such as `open`] → It compiled only with an unreleased state of 2.0.0. The error names the property and proposes `@Ignore`.
 - [A class has `isOpen()` and an unrelated builder method `open`] → The author adds one `@Ignore`. This is the accepted price of D1.
-- [A class has no instance field and no abstract accessor, but a concrete `String isOpen()`. Its builder has `open` and `add`] → `add` is now an extra, because percolate knows `open` and there is no data to cover. Before, each method was a property. This is the same result as for `boolean isOpen()` or `String getOpen()`, so D1 keeps one rule for all accessors.

@@ -73,11 +73,13 @@ A builder can have a method that is no property of the class. A Lombok `@Singula
 all elements and `tag(...)` for one. You can name such a method in a `@Map`, and nothing asks for it: there is no
 error if neither a `@Map` nor `@Ignore` names `tag`.
 
-percolate takes a method of a builder for no property only if both of these are true:
+percolate takes a method of a builder for no property only if all of these are true:
 
 * the class has no field and no accessor (`tag()`, `getTag()`, or `isTag()` with any result) with this name;
 * the other methods of the builder cover the data of the class: each instance field, and each abstract accessor, has
-  a method of its name.
+  a method of its name;
+* at least one method of the builder has the name of a field, of an accessor or of the property of a getter. The name
+  `tag` of an accessor `isTag()` with a result that is no `boolean` does not count here.
 
 Thus a method that is the only way to set a field stays a property, also if its name is different from that of the
 field, such as `zip(...)` for a field `zipCode`.

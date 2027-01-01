@@ -20,10 +20,12 @@ import static javax.lang.model.element.Modifier.TRANSIENT;
 import static javax.lang.model.type.TypeKind.VOID;
 
 // The methods of a builder that are no property of the class that it builds, such as the method of a Lombok @Singular
-// field that adds one element. A name is no property if the class has no field and no accessor for it. An accessor
-// isX has the name x too. This says something only if the other methods cover the data of the class: each instance
-// field and each abstract accessor has a method of its name. Else a method with a different name can be the one that
-// sets the rest, and each one is a property.
+// field that adds one element. A name is no property if the class has no field and no accessor for it. This says
+// something only if a method of the builder has the name of a field or of an accessor, and the methods cover the data
+// of the class: each instance field and each abstract accessor has a method of its name. Else a method with a
+// different name can be the one that sets the rest, and each one is a property.
+// An accessor isX with a result that is no boolean can have the name x too. This is a guess: it keeps the method x as a
+// property, but it does not show that the builder fits the class. As evidence it would drop each other method.
 // Names are compared without their case.
 @UtilityClass
 class ExtraMethods {
@@ -33,7 +35,10 @@ class ExtraMethods {
             final TypeUse target, final TypeUse builder, final Collection<String> methods, final ResolveCtx ctx) {
         final var fields = fields(target, ctx).collect(toUnmodifiableSet());
         final var accessors = accessors(target, builder, ctx).collect(toUnmodifiableList());
-        final var known = concat(fields.stream(), accessors.stream().flatMap(accessor -> namesOf(accessor, ctx)))
+        final var known = concat(
+                        fields.stream(),
+                        accessors.stream()
+                                .flatMap(accessor -> Stream.of(accessor.getName(), propertyOf(accessor, ctx))))
                 .map(ExtraMethods::fold)
                 .collect(toUnmodifiableSet());
         final var data = concat(
@@ -45,9 +50,13 @@ class ExtraMethods {
                 .collect(toUnmodifiableSet());
         final var covered = methods.stream().map(ExtraMethods::fold).collect(toUnmodifiableSet());
         final var tellsSomething = covered.stream().anyMatch(known::contains) && covered.containsAll(data);
+        final var kept = concat(
+                        known.stream(),
+                        accessors.stream().flatMap(ExtraMethods::nameWithoutIs).map(ExtraMethods::fold))
+                .collect(toUnmodifiableSet());
         return tellsSomething
                 ? methods.stream()
-                        .filter(method -> !known.contains(fold(method)))
+                        .filter(method -> !kept.contains(fold(method)))
                         .collect(toUnmodifiableSet())
                 : Set.of();
     }
@@ -73,12 +82,11 @@ class ExtraMethods {
                 .filter(method -> !ctx.isSameType(ctx.erasure(method.getType()), ctx.erasure(builder)));
     }
 
-    // Each name that a method of the builder can have for accessor. The name without is counts with any result: an
-    // extra is silent and a property is not, so an unclear method is a property.
+    // The name of accessor without is, with any result: an extra is silent and a property is not, so an unclear method
+    // is a property.
     @VisibleForTesting
-    static Stream<String> namesOf(final Member accessor, final ResolveCtx ctx) {
-        return concat(
-                Stream.of(accessor.getName(), propertyOf(accessor, ctx)), property(accessor.getName(), "is").stream());
+    static Stream<String> nameWithoutIs(final Member accessor) {
+        return property(accessor.getName(), "is").stream();
     }
 
     // The property that a getter reads, else the name of the method.

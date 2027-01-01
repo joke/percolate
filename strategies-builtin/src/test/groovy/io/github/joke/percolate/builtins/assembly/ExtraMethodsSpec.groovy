@@ -37,6 +37,8 @@ class ExtraMethodsSpec extends Specification {
         'a method with is and no boolean result covers both'     | [abstractAccessor('isOpen')]                     | ['isOpen', 'open']    | []
         'a method beside a method with is can still be extra'    | [abstractAccessor('isOpen')]                     | ['isOpen', 'open', 'add'] | ['add']
         'the name without is does not cover such a method'       | [abstractAccessor('isOpen')]                     | ['open', 'add']       | []
+        'the name without is does not show that a builder fits'  | [accessor('isOpen')]                             | ['open', 'add']       | []
+        'the name without is is compared without its case'      | [accessor('isURL')]                              | ['isURL', 'url', 'add'] | ['add']
         'an accessor with the name of the method names it'      | [accessor('name')]                               | ['name', 'x']         | ['x']
         'a field without a method of its name keeps all'        | [field('name'), field('zipCode')]                | ['name', 'zip']       | []
         'an abstract accessor without a method keeps all'       | [accessor('name'), abstractAccessor('getZip')]   | ['name', 'postal']    | []
@@ -61,16 +63,16 @@ class ExtraMethodsSpec extends Specification {
         'name'    | TypeKind.DECLARED | 'name'
     }
 
-    def 'the names of the accessor #name with a #result result are #names'() {
+    def 'the accessor #name without is gives #names'() {
         expect:
-        ExtraMethods.namesOf(accessor(name, result), context([])).distinct().toList() == names
+        ExtraMethods.nameWithoutIs(accessor(name)).toList() == names
 
         where:
-        name      | result            | names
-        'getName' | TypeKind.DECLARED | ['getName', 'name']
-        'isDone'  | TypeKind.BOOLEAN  | ['isDone', 'done']
-        'isOpen'  | TypeKind.DECLARED | ['isOpen', 'open']
-        'name'    | TypeKind.DECLARED | ['name']
+        name      | names
+        'isOpen'  | ['open']
+        'getName' | []
+        'is'      | []
+        'issue'   | []
     }
 
     // No production code calls the constructor: the holder is a namespace.

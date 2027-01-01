@@ -5,7 +5,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :strategies-buil
 ## 1. The rule
 
 - [x] 1.1 Change the feature "a method of a builder that only a method with is would name is no property" in `GetterNameSpec`: percolate now reports that nothing sets `open`. Add a feature with `@MapAll` and a source with `isOpen` and `open`: the generated code sets both. Verify that both fail before 1.2, and commit them together with it.
-- [x] 1.2 Add the name without `is` to `known` in `ExtraMethods` (design D1). Verify with `ExtraMethodsSpec`: the row with the builder methods `isOpen` and `open` now has no extra, a row with a third method `add` has only `add` as an extra, and the row "the name without is does not cover such a method" does not change.
+- [x] 1.2 Let the name without `is` keep a method as a property in `ExtraMethods` (design D1). Verify with `ExtraMethodsSpec`: the row with the builder methods `isOpen` and `open` now has no extra, a row with a third method `add` has only `add` as an extra, and the row "the name without is does not cover such a method" does not change.
 - [x] 1.3 Correct the comment of `ExtraMethods` and the list in "Methods of a builder that are no property" in `target-construction.adoc`: `isTag()` counts with any result. Verify with the Antora build in the main directory or in a clone.
 
 ## 2. A generic Lombok class

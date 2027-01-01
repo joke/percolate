@@ -96,6 +96,24 @@ class GetterNameSpec extends Specification {
         }
     }
 
+    def 'a method with is alone does not show that a method of a builder is no property'() {
+        def mapper = '@Mapper public interface TheMapper { @MapAll(source = "dto") Person map(Dto dto); }'
+        def person = 'public class Person { public String isOpen() { return "o"; } ' +
+                'public static Builder builder() { return new Builder(); } ' +
+                'public static class Builder { public Builder open(String value) { return this; } ' +
+                'public Builder add(String value) { return this; } public Person build() { return null; } } }'
+
+        when:
+        def compilation = compile([], [mapper, person, 'public record Dto(String open, String add) {}'])
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation) == []
+        generated(compilation).contains('Person.builder().open(open).add(add).build()')
+    }
+
     def 'a field beside a static getter is not asked for'() {
         def mapper = ("@Mapper public interface TheMapper { ${LEVEL}" +
                 '@Map(target = "name", source = "person.name") Out map(Person person); }').toString()
