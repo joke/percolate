@@ -16,6 +16,10 @@ class GetterNameSpec extends Specification {
 
     private static final String LEVEL = '@Unmapped(source = Unmapped.Level.ERROR) '
     private static final String OUT = 'public record Out(@Nullable String name) {}'
+    private static final String OPEN_PERSON = 'public abstract class Person { public abstract String isOpen(); ' +
+            'public static Builder builder() { return new Builder(); } ' +
+            'public static class Builder { public Builder isOpen(String value) { return this; } ' +
+            'public Builder open(String value) { return this; } public Person build() { return null; } } }'
 
     def 'the list of properties names a getter by its property and each other method by its name: #person'() {
         def mapper = ('@Mapper public interface TheMapper { ' +
@@ -59,16 +63,32 @@ class GetterNameSpec extends Specification {
         generated(compilation).contains('person.isOpen()')
     }
 
-    def 'a method of a builder that only a method with is would name is no property'() {
+    def 'a method of a builder that only a method with is would name is a property'() {
         def mapper = ('@Mapper public interface TheMapper { ' +
                 '@Map(target = "isOpen", source = "dto.isOpen") Person map(Dto dto); }').toString()
-        def person = 'public abstract class Person { public abstract String isOpen(); ' +
-                'public static Builder builder() { return new Builder(); } ' +
-                'public static class Builder { public Builder isOpen(String value) { return this; } ' +
-                'public Builder open(String value) { return this; } public Person build() { return null; } } }'
 
         expect:
-        errors(compile([], [mapper, person, 'public record Dto(String isOpen) {}'])) == []
+        errors(compile([], [mapper, OPEN_PERSON, 'public record Dto(String isOpen) {}'])) == [
+                'map(m.Dto): nothing sets \'open\' of Person. Add @Map(target = "open", ...), or keep the default of ' +
+                        'the class with @Ignore(target = "open")']
+    }
+
+    def 'a mapping of equal names sets the property beside a method with is'() {
+        def mapper = '@Mapper public interface TheMapper { @MapAll(source = "dto") Person map(Dto dto); }'
+
+        when:
+        def compilation = compile([], [mapper, OPEN_PERSON, 'public record Dto(String isOpen, String open) {}'])
+
+        then:
+        0 * _
+
+        expect:
+        errors(compilation) == []
+        verifyAll(generated(compilation)) {
+            it.contains('String isOpen = dto.isOpen();')
+            it.contains('String open = dto.open();')
+            it.contains('Person.builder().isOpen(isOpen).open(open).build()')
+        }
     }
 
     def 'a field beside a static getter is not asked for'() {
