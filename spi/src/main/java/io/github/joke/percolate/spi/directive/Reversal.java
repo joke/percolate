@@ -8,8 +8,11 @@ import static lombok.AccessLevel.PRIVATE;
 
 /**
  * What a {@link DirectiveInput} becomes in a method that is the reverse of the method that declares it: a different
- * input, nothing, or an error. An input without such a statement cannot be derived, so the author has to declare it in
- * the reverse method.
+ * input, nothing, or an error. The statement applies to an option and to a branch.
+ *
+ * <p>Percolate cannot derive an option without such a statement, so the author has to declare it in the reverse method.
+ * A branch without a statement is a compile error. A branch that the reverse method declares does not replace the
+ * statement.
  */
 @Value
 @AllArgsConstructor(access = PRIVATE)
@@ -22,8 +25,8 @@ public class Reversal {
     Optional<String> refusal;
 
     /**
-     * The {@link DirectiveInput#getSlot slot} of the reverse method that this statement is about. An own input of that
-     * method with the same key and this slot wins over the statement.
+     * The {@link DirectiveInput#getSlot slot} of the reverse method that this statement is about. An own option of that
+     * method with the same key and this slot wins over the statement. Percolate does not use it for a branch.
      */
     String slot;
 
@@ -38,8 +41,8 @@ public class Reversal {
     }
 
     /**
-     * The input cannot be reversed. The error says {@code reason}, unless the reverse method has an own input with the
-     * same key and {@code slot}.
+     * The input cannot be reversed, and the error says {@code reason}. There is no error for an option if the reverse
+     * method has an own option with the same key and {@code slot}.
      */
     public static Reversal refused(final String slot, final String reason) {
         return new Reversal(Optional.empty(), Optional.of(reason), slot);

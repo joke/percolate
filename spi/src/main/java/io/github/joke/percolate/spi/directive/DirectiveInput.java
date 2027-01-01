@@ -25,7 +25,7 @@ public class DirectiveInput {
 
     /**
      * What tells two inputs with the same key of one target apart, such as the source constant of an enum entry. Empty
-     * for an input that a target has one time. An own input of a reverse method replaces a derived one with the same
+     * for an input that a target has one time. An own option of a reverse method replaces a derived one with the same
      * target, key and slot.
      */
     @With
