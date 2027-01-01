@@ -16,7 +16,8 @@ This change is no shift in the architecture.
 
 **Non-Goals:**
 
-- No change in a class apart from its package and its imports.
+- No change in the source of a class apart from its package and its imports.
+- No change to keep the old sequence of the readers. The sequence of errors is the one effect of the move that a user can see. See Risks.
 
 ## Decisions
 
@@ -40,4 +41,4 @@ These classes stay in the root package: `AnnotationEntries`, `Labels`, `Property
 
 - [Two packages contain one class] → The package `number` has one class, too.
 - [A name in a text is forgotten, such as in `MapAllDirectiveReaderSpec`, which checks the service file] → The tasks contain a search for the old names.
-- [The order of the readers changes: `Extensions` orders the extensions by class name, so `MapDirectiveReader` now runs before the four moved readers] → The order has no effect on the selected plan. It can change the sequence of errors of different readers for one method. No spec requires a sequence, and the full check passes. Accepted.
+- [The order of the readers changes: `Extensions` orders the extensions by class name, so `MapDirectiveReader` now runs before the four moved readers] → The order has no effect on the selected plan. It changes only the sequence of the errors that `@Map`, `@MapAll`, `@Ignore` and `@Unmapped` report at the declaration of one method, because only these readers reject a declaration. Each other list of the sink has one built-in writer, or its writers kept their sequence (`MapDirectiveReader` before `MapEnumDirectiveReader`). The texts that compare two declarations of one method are sorted. No spec requires a sequence, and the full check passes. Accepted.
