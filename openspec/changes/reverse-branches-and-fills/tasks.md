@@ -6,11 +6,11 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 1. The branches
 
-- [ ] 1.1 Add a third-party annotation and its reader to the test sources of `strategies-builtin`. It declares a branch with the key of `@MapSubtype`, and its members select the statement: a replacement with exchanged classes, dropped, refused with a reason, or none. Verify with a compile test that the annotation works as `@MapSubtype` does on a method without a reverse.
-- [ ] 1.2 Write compile tests for the scenarios of the spec "A reader states what a branch becomes in a reverse". Verify that they fail before 1.3, and commit them together with it.
-- [ ] 1.3 Add `BranchReversal` and the branches in `Derived`, and use both in `ReverseDerivation` (design D1, D2). Verify with `BranchReversalSpec` for each of the four cases and for two equal reasons, with `ReverseDerivationSpec` for the order of the merged branches, and with the tests of 1.2.
-- [ ] 1.4 State the reason in `MapSubtypeDirectiveReader` (design D3), and change the expected text in `ReverseErrorSpec`. Verify that a reverse of a method with two `@MapSubtype` gives one error, also if the reverse method has an own `@MapSubtype`.
-- [ ] 1.5 Correct the Javadoc of `Reversal` and `DirectiveSink.branch`, and add the branch to "The reverse of a declaration" in `extending.adoc`. Verify with the Antora build in the main directory or in a clone.
+- [x] 1.1 Add a third-party annotation and its reader to the test sources of `strategies-builtin`. It declares a branch with the key of `@MapSubtype`, and its members select the statement: a replacement with exchanged classes, dropped, refused with a reason, or none. Verify with a compile test that the annotation works as `@MapSubtype` does on a method without a reverse.
+- [x] 1.2 Write compile tests for the scenarios of the spec "A reader states what a branch becomes in a reverse". Verify that they fail before 1.3, and commit them together with it.
+- [x] 1.3 Add `BranchReversal` and the branches in `Derived`, and use both in `ReverseDerivation` (design D1, D2). Verify with `BranchReversalSpec` for each of the four cases and for two equal reasons, with `ReverseDerivationSpec` for the order of the merged branches, and with the tests of 1.2.
+- [x] 1.4 State the reason in `MapSubtypeDirectiveReader` (design D3), and change the expected text in `ReverseErrorSpec`. Verify that a reverse of a method with two `@MapSubtype` gives one error, also if the reverse method has an own `@MapSubtype`.
+- [x] 1.5 Correct the Javadoc of `Reversal` and `DirectiveSink.branch`, and add the branch to "The reverse of a declaration" in `extending.adoc`. Verify with the Antora build in the main directory or in a clone.
 
 ## 2. The mapping of equal names
 
