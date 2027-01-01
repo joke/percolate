@@ -1,5 +1,15 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: A guessed name does not show that a builder fits
+
+The name `<X>` of an accessor `is<X>` with a result that is no `boolean` or `Boolean` SHALL keep a method of this name as a property. It SHALL NOT be a reason to take a different method for no property: a method SHALL be an extra only if a method of the builder has the name of a field, of an accessor or of the property of a getter.
+
+#### Scenario: A derived accessor with is and no data
+- **WHEN** a class has no instance field and no abstract accessor, but the method `public String isOpen()`, its builder has `open(String)` and `add(String)`, and a method declares `@MapAll` from a source with `open` and `add`
+- **THEN** the generated code sets `open` and `add`
+
 ## MODIFIED Requirements
 
 ### Requirement: A method of a builder can be no property
