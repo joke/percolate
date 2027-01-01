@@ -58,6 +58,9 @@ A method with an unmarked parameter can change its argument. Percolate creates t
 
 `CallableMethodFilter` gives `CallParameters.of` the kept method and all callable declarations with the same receiver for which `SharedSignatures.isSame` is true. If no declaration satisfies all, each one stays a candidate, and each one gets the same marks.
 
+The same type can be written with fewer parts in one declaration: javac says that `List<?>` and `List<? extends Object>`
+are the same type, and an unbounded wildcard has no parts. A part that a declaration does not write has no mark.
+
 `CallParameters` combines the marks, because it is the one place that describes a parameter for a strategy. It reads the other declarations with the recording resolver too, because their annotations now change the result.
 
 *Alternative: combine the marks in `SharedSignatures.satisfyingAll`.* This method selects a declaration and has no value for a type that no declaration has. Rejected.
@@ -67,6 +70,12 @@ A method with an unmarked parameter can change its argument. Percolate creates t
 The key of the map becomes the `CandidateDescriptor`, which contains the receiver. `IndexCallableMethods` asks for the parameters of a candidate and not of a method. `isOnlyByName` stays a question about the method, because its answer depends only on the annotations of the element.
 
 *Alternative: put the types into the equality of `ResolvedMethod`.* `TypeMirror` has no useful equality. Rejected.
+
+### D5: The tests run a used class, and compare the code of two interfaces
+
+A used class cannot inherit two method bodies from two interfaces, and `MapperRunner` creates a mapper only without
+constructor arguments. The compile tests thus run the method with a used class, or a mapper class, that inherits the
+method from a class and an interface. For two interfaces of a used type, they compare the generated code.
 
 ## Risks / Trade-offs
 

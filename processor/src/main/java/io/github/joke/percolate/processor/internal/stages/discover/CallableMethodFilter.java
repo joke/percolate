@@ -40,11 +40,14 @@ final class CallableMethodFilter {
 
     @VisibleForTesting
     CallableMethods filter(final MapperContext ctx, final List<CandidateDescriptor> descriptors) {
-        final var callable = withoutRepetition(
-                descriptors.stream().filter(this::isCallable).distinct().collect(toUnmodifiableList()));
+        final var declared =
+                descriptors.stream().filter(this::isCallable).distinct().collect(toUnmodifiableList());
+        final var callable = withoutRepetition(declared);
         // Per candidate: two containers can inherit one method with different parameter types.
         final var read = callable.stream()
-                .collect(toUnmodifiableMap(identity(), candidate -> parameters.of(ctx, candidate.getMethod())));
+                .collect(toUnmodifiableMap(
+                        identity(),
+                        candidate -> parameters.of(ctx, candidate.getMethod(), declarations(candidate, declared))));
         final var named = callable.stream()
                 .map(CandidateDescriptor::getMethod)
                 .distinct()
@@ -52,6 +55,16 @@ final class CallableMethodFilter {
                 .collect(toUnmodifiableSet());
         return new IndexCallableMethods(
                 callable, candidate -> requireNonNull(read.get(candidate)), named::contains, types);
+    }
+
+    // All declarations of the method of candidate in its container, whether or not they stay candidates.
+    @VisibleForTesting
+    List<ResolvedMethod> declarations(final CandidateDescriptor candidate, final List<CandidateDescriptor> declared) {
+        return declared.stream()
+                .filter(other -> other.getReceiver().equals(candidate.getReceiver()))
+                .map(CandidateDescriptor::getMethod)
+                .filter(method -> signatures.isSame(candidate.getMethod(), method))
+                .collect(toUnmodifiableList());
     }
 
     // The names of the methods that can be called, for a proposal for an unknown name.

@@ -70,11 +70,12 @@ class CallableMethodFilterSpec extends Specification {
         1 * types.isAssignable(humanReturn, output) >> true
         1 * types.isAssignable(irrelevant, output) >> false
         1 * types.isAssignable(irrelevant, output) >> false
-        1 * parameters.of(ctx, makeHuman) >> []
+        9 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
+        1 * parameters.of(ctx, makeHuman, [makeHuman]) >> []
         1 * parameters.isOnlyByName(ctx, makeHuman) >> false
-        1 * parameters.of(ctx, noArg) >> []
+        1 * parameters.of(ctx, noArg, [noArg]) >> []
         1 * parameters.isOnlyByName(ctx, noArg) >> false
-        1 * parameters.of(ctx, pair) >> []
+        1 * parameters.of(ctx, pair, [pair]) >> []
         1 * parameters.isOnlyByName(ctx, pair) >> false
         0 * _
 
@@ -103,14 +104,32 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.satisfyingAll([describe]) >> Optional.of(describe)
         1 * types.isAssignable(humanReturn, output) >> false
         1 * types.isAssignable(stringReturn, output) >> true
-        1 * parameters.of(ctx, makeHuman) >> []
+        4 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
+        1 * parameters.of(ctx, makeHuman, [makeHuman]) >> []
         1 * parameters.isOnlyByName(ctx, makeHuman) >> false
-        1 * parameters.of(ctx, describe) >> []
+        1 * parameters.of(ctx, describe, [describe]) >> []
         1 * parameters.isOnlyByName(ctx, describe) >> false
         0 * _
 
         expect:
         result*.method == [describe]
+    }
+
+    def 'the kept candidate has all declarations of its method'() {
+        def declared = signature(Mock(TypeMirror))
+        def again = signature(Mock(TypeMirror))
+
+        when:
+        filter.filter(ctx, [own(declared), own(again)])
+
+        then:
+        1 * signatures.groups([declared, again]) >> [[declared, again]]
+        1 * signatures.satisfyingAll([declared, again]) >> Optional.of(again)
+        1 * signatures.isSame(again, declared) >> true
+        1 * signatures.isSame(again, again) >> true
+        1 * parameters.of(ctx, again, [declared, again]) >> []
+        1 * parameters.isOnlyByName(ctx, again) >> false
+        0 * _
     }
 
     def 'a duplicate candidate is indexed once'() {
@@ -129,7 +148,8 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.groups([method]) >> [[method]]
         1 * signatures.satisfyingAll([method]) >> Optional.of(method)
         1 * types.isAssignable(returnType, output) >> true
-        1 * parameters.of(ctx, method) >> []
+        1 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
+        1 * parameters.of(ctx, method, [method]) >> []
         1 * parameters.isOnlyByName(ctx, method) >> false
         0 * _
 
@@ -158,14 +178,35 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.groups { it[0].is(two) } >> [[two]]
         1 * signatures.satisfyingAll { it[0].is(one) } >> Optional.of(one)
         1 * signatures.satisfyingAll { it[0].is(two) } >> Optional.of(two)
-        1 * parameters.of(ctx) { it.is(one) } >> [taken]
-        1 * parameters.of(ctx) { it.is(two) } >> [other]
+        2 * signatures.isSame(one, one) >> true
+        1 * parameters.of(ctx, { it.is(one) }, [one]) >> [taken]
+        1 * parameters.of(ctx, { it.is(two) }, [two]) >> [other]
         1 * parameters.isOnlyByName(ctx, one) >> false
         2 * types.isAssignable(returnType, output) >> true
         0 * _
 
         expect:
         result*.parameters == [[taken], [other]]
+    }
+
+    def 'the declarations of a method are the ones of the same receiver that are the same method'() {
+        def kept = signature(Mock(TypeMirror))
+        def again = signature(Mock(TypeMirror))
+        def overload = signature(Mock(TypeMirror))
+        def elsewhere = signature(Mock(TypeMirror))
+
+        when:
+        def result = filter.declarations(
+                own(kept), [own(kept), own(again), own(overload), used('first', [PUBLIC], true, elsewhere)])
+
+        then:
+        1 * signatures.isSame(kept, kept) >> true
+        1 * signatures.isSame(kept, again) >> true
+        1 * signatures.isSame(kept, overload) >> false
+        0 * _
+
+        expect:
+        result == [kept, again]
     }
 
     def 'isCallable requires a non-Object METHOD, regardless of parameter count'() {
