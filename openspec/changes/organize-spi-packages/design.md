@@ -153,3 +153,12 @@ The names in strings are in `BuiltinServiceRegistrationSpec`, in the specs for `
 ## Migration Plan
 
 An author changes the imports with the table on the migration page. No code changes. There is no period with both names: 2.0.0 breaks the SPI already, and an old extension does not compile with it.
+
+## Choices made during the implementation
+
+- `CodegenSurfaceSpec` moved to `code`, with `Codegen` and `Rule`, which it is about. It still looks for the removed types in `io.github.joke.percolate.spi` only, as before.
+- A `{@link}` that needed an import only for the Javadoc is a `{@code}` now.
+- "The engine" and "the core" are "percolate" or are removed in all Javadoc of `spi`, also in types that D7 does not list.
+- The longer names made the formatter wrap some `//` comments in the commit of the move.
+- Ten test packages of `strategies-builtin` had no hand-written `package-info.java` before the move. `null-marking` demands one, and task 3.2 verifies it, so a commit of its own adds them.
+- The page for authors names the packages `code`, `method` and `type` in a second table.
