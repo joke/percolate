@@ -24,7 +24,7 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 final class IndexCallableMethods implements CallableMethods {
 
     private final List<CandidateDescriptor> candidates;
-    private final Function<ResolvedMethod, List<CallParameter>> parameters;
+    private final Function<CandidateDescriptor, List<CallParameter>> parameters;
     private final Predicate<ResolvedMethod> onlyByName;
     private final Types types;
 
@@ -44,7 +44,7 @@ final class IndexCallableMethods implements CallableMethods {
         return candidates.stream()
                 .filter(wanted)
                 .map(candidate -> new MethodCandidate(
-                        candidate.getMethod(), candidate.getReceiver(), parameters.apply(candidate.getMethod())))
+                        candidate.getMethod(), candidate.getReceiver(), parameters.apply(candidate)))
                 .collect(toUnmodifiableList())
                 .stream();
     }

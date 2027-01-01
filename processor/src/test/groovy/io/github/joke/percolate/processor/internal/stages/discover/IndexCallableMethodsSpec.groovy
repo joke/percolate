@@ -1,6 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.model.FieldReceiver
+import io.github.joke.percolate.spi.method.CallParameter
 import io.github.joke.percolate.spi.method.MethodCandidate
 import io.github.joke.percolate.spi.method.ThisReceiver
 import spock.lang.Specification
@@ -70,6 +71,22 @@ class IndexCallableMethodsSpec extends Specification {
         expect:
         produced == [candidate(used)]
         named == [candidate(own), candidate(used)]
+    }
+
+    def 'each candidate has its own parameters, also if the methods are equal'() {
+        def first = new CandidateDescriptor(
+                ElementKind.METHOD, 'text', 1, false, own.returnType, own.method, new FieldReceiver('first', 1),
+                [] as Set, true)
+        def second = new CandidateDescriptor(
+                ElementKind.METHOD, 'text', 1, false, own.returnType, own.method, new FieldReceiver('second', 2),
+                [] as Set, true)
+        def taken = new CallParameter('value', type('Integer'), Optional.empty())
+        def other = new CallParameter('value', type('Long'), Optional.empty())
+        def subject = new IndexCallableMethods(
+                [first, second], { it.is(first) ? [taken] : [other] }, { false }, types)
+
+        expect:
+        subject.named('text').toList()*.parameters == [[taken], [other]]
     }
 
     private static MethodCandidate candidate(final CandidateDescriptor descriptor) {

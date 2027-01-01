@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static java.util.Objects.requireNonNull;
+import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableMap;
@@ -41,14 +42,16 @@ final class CallableMethodFilter {
     CallableMethods filter(final MapperContext ctx, final List<CandidateDescriptor> descriptors) {
         final var callable = withoutRepetition(
                 descriptors.stream().filter(this::isCallable).distinct().collect(toUnmodifiableList()));
+        // Per candidate: two containers can inherit one method with different parameter types.
         final var read = callable.stream()
+                .collect(toUnmodifiableMap(identity(), candidate -> parameters.of(ctx, candidate.getMethod())));
+        final var named = callable.stream()
                 .map(CandidateDescriptor::getMethod)
                 .distinct()
-                .collect(toUnmodifiableMap(method -> method, method -> parameters.of(ctx, method)));
-        final var named = read.keySet().stream()
                 .filter(method -> parameters.isOnlyByName(ctx, method))
                 .collect(toUnmodifiableSet());
-        return new IndexCallableMethods(callable, method -> requireNonNull(read.get(method)), named::contains, types);
+        return new IndexCallableMethods(
+                callable, candidate -> requireNonNull(read.get(candidate)), named::contains, types);
     }
 
     // The names of the methods that can be called, for a proposal for an unknown name.
