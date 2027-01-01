@@ -551,7 +551,8 @@ and `setX(Long)`
 | a compile error. Use the parameter name
 
 | A method that two supertypes declare with different mapping annotations, or with checked exceptions that
-neither declaration allows
+neither declaration allows. The reverse of an option or of a branch counts too, for example with `@MapEnum` in a
+supertype that declares the source as a type variable
 | one declaration had an effect, or the generated class did not compile
 | a compile error. Declare the method in the mapper
 
