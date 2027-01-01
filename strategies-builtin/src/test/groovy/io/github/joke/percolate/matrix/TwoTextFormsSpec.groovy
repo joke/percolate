@@ -25,7 +25,7 @@ class TwoTextFormsSpec extends Specification {
         expect:
         errors.any {
             it.contains('more than one form for the text of Locale') &&
-                    it.contains('io.github.joke.percolate.spi.builtins.text.LocaleText') &&
+                    it.contains('io.github.joke.percolate.builtins.text.LocaleText') &&
                     it.contains(SecondLocaleText.name)
         }
 

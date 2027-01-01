@@ -201,6 +201,6 @@ class SubtypeErrorSpec extends Specification {
         where:
         leftOut                                                        | found
         'none'                                                         | true
-        'io.github.joke.percolate.spi.builtins.subtype.SubtypeDispatch' | false
+        'io.github.joke.percolate.builtins.subtype.SubtypeDispatch' | false
     }
 }
