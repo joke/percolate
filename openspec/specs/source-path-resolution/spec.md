@@ -8,7 +8,7 @@ This spec defines source-path-segment resolution: the `Accessor` implementations
 
 ### Requirement: GetterPathResolver built-in
 
-The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.GetterPathResolver` implementing `Accessor` and annotated `@AutoService(Extension.class)`.
+The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.builtins.accessor.GetterPathResolver` implementing `Accessor` and annotated `@AutoService(Extension.class)`.
 
 `GetterPathResolver.accessors(parent, segment, ctx)` SHALL, for one segment of a source path and the type use of its parent:
 
@@ -50,7 +50,7 @@ The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.s
 
 ### Requirement: MethodPathResolver built-in
 
-The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.MethodPathResolver` implementing `Accessor` and annotated `@AutoService(Extension.class)`.
+The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.builtins.accessor.MethodPathResolver` implementing `Accessor` and annotated `@AutoService(Extension.class)`.
 
 `MethodPathResolver.accessors(parent, segment, ctx)` SHALL, for one segment of a source path and the type use of its parent:
 
@@ -89,7 +89,7 @@ The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.s
 
 ### Requirement: FieldPathResolver built-in
 
-The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.spi.builtins.FieldPathResolver` implementing `Accessor` and annotated `@AutoService(Extension.class)`.
+The `percolate-strategies-builtin` module SHALL ship `io.github.joke.percolate.builtins.accessor.FieldPathResolver` implementing `Accessor` and annotated `@AutoService(Extension.class)`.
 
 `FieldPathResolver.accessors(parent, segment, ctx)` SHALL, for one segment of a source path and the type use of its parent:
 

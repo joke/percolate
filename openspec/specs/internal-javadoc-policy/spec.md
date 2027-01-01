@@ -63,3 +63,15 @@ Every publishable module SHALL continue to produce a javadoc jar. A javadoc jar 
 #### Scenario: An internal module still publishes a javadoc jar
 - **WHEN** `processor` is published
 - **THEN** a `-javadoc.jar` accompanies the main artifact, satisfying the existing Maven Central requirement, even though it documents nothing
+
+### Requirement: The Javadoc of the SPI describes only the contract
+
+The Javadoc of `spi` SHALL describe what an author of an extension gives, gets and must do. It SHALL NOT name a change, a design decision, a stage or a class of the engine, and it SHALL NOT explain how the engine is built.
+
+#### Scenario: A reference to a change
+- **WHEN** the main sources of `spi` are searched for the name of an OpenSpec change or for a design decision such as `design D7`
+- **THEN** nothing is found
+
+#### Scenario: A rule that the author must follow
+- **WHEN** a Javadoc says what percolate does with a value, such as that two requests with an equal `dedupKey` share one member
+- **THEN** it stays, because the author depends on it
