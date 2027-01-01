@@ -63,3 +63,4 @@ The design of `narrow-type-seam` states that a real `@lombok.Builder` on a gener
 
 - [A mapper gets a new error for a method such as `open`] → It compiled only with an unreleased state of 2.0.0. The error names the property and proposes `@Ignore`.
 - [A class has `isOpen()` and an unrelated builder method `open`] → The author adds one `@Ignore`. This is the accepted price of D1.
+- [A class has no instance field and no abstract accessor, but a concrete `String isOpen()`. Its builder has `open` and `add`] → `add` is now an extra, because percolate knows `open` and there is no data to cover. Before, each method was a property. This is the same result as for `boolean isOpen()` or `String getOpen()`, so D1 keeps one rule for all accessors.

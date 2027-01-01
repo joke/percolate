@@ -73,7 +73,7 @@ class ExtraMethods {
                 .filter(method -> !ctx.isSameType(ctx.erasure(method.getType()), ctx.erasure(builder)));
     }
 
-    // Each name that a method of the builder can have for accessor. The name without is counts with each result: an
+    // Each name that a method of the builder can have for accessor. The name without is counts with any result: an
     // extra is silent and a property is not, so an unclear method is a property.
     @VisibleForTesting
     static Stream<String> namesOf(final Member accessor, final ResolveCtx ctx) {

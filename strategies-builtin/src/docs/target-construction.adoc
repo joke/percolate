@@ -75,7 +75,7 @@ error if neither a `@Map` nor `@Ignore` names `tag`.
 
 percolate takes a method of a builder for no property only if both of these are true:
 
-* the class has no field and no accessor (`tag()`, `getTag()`, or `isTag()` with each result) with this name;
+* the class has no field and no accessor (`tag()`, `getTag()`, or `isTag()` with any result) with this name;
 * the other methods of the builder cover the data of the class: each instance field, and each abstract accessor, has
   a method of its name.
 
