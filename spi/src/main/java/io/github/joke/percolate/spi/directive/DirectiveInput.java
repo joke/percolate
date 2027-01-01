@@ -7,12 +7,11 @@ import lombok.Value;
 import lombok.With;
 
 /**
- * One opaque entry of a declared binding's open bag (design D3 of change
- * {@code decouple-engine-from-strategy-semantics}): {@code key} names the member ({@code "constant"}, {@code
+ * One entry of the open set of inputs of a declared binding: {@code key} names the member ({@code "constant"}, {@code
  * "format"}, {@code "enum"}, …); a <b>scalar</b> input (e.g. {@code @Map(format = "…")}) carries its literal in
  * {@link #getValue()}; a <b>structured</b>, repeatable input (e.g. one {@code @MapEnum} entry) carries its named parts
- * through {@link #member(String)} instead. {@link #getSubject()} is the opaque positioning handle a reader captured
- * while parsing the annotation member — a strategy never builds one, only hands it back, e.g. inside a refusal.
+ * through {@link #member(String)} instead. {@link #getSubject()} is the position that a reader captured while it read
+ * the annotation member. A strategy never builds one, it only hands it back, e.g. inside a refusal.
  */
 @Value
 public class DirectiveInput {

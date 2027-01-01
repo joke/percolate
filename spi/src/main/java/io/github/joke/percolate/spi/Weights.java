@@ -1,11 +1,10 @@
 package io.github.joke.percolate.spi;
 
-import io.github.joke.percolate.spi.conversion.Rule;
 import lombok.experimental.UtilityClass;
 
 /**
- * The usual weights of a {@link Rule}. A weight compares conversions of plain values and accessors: the lowest sum of a
- * route wins, and two equal routes are a compile error. One step weighs 1000. Which {@link Rule.Kind kind} of a rule is
+ * The usual weights of a {@code Rule}. A weight compares conversions of plain values and accessors: the lowest sum of a
+ * route wins, and two equal routes are a compile error. One step weighs 1000. Which {@code Rule.Kind} of a rule is
  * used at all does not depend on its weight.
  */
 @SuppressWarnings("PMD.DataClass") // a pure constant roster; the heuristic does not apply to a UtilityClass

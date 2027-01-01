@@ -28,7 +28,7 @@ public class Property {
     boolean demanded;
 
     /**
-     * The other types that the class accepts for this property, such as the parameter of a second setter. The engine
+     * The other types that the class accepts for this property, such as the parameter of a second setter. Percolate
      * selects one type by the type of the source, and gives the property with that type to {@link Shape#rule}.
      */
     List<TypeUse> overloads;

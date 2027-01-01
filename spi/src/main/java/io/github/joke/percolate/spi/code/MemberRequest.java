@@ -7,23 +7,16 @@ import lombok.EqualsAndHashCode;
 import lombok.Value;
 
 /**
- * A strategy's request for a deduplicated class-level member on the generated mapper type (design D5 of change
- * {@code add-temporal-type-mapping} — the class-scoped sibling of method-scoped local hoisting), in one of two
- * shapes: a {@link Field} initialized once, or a {@link Method} carrying a statement body. The code-generation
- * stage deduplicates member requests by {@code dedupKey} across every method body of the generated type — two
- * requests with an equal {@code dedupKey} share one member. The requesting rule's {@link Codegen}
- * reaches the allocated member's reference through {@link CodeContext#member(String)}, keyed by the same
- * {@code dedupKey} — the same indirection a hoisted local reaches its codegen through, so the composer holds
- * zero field syntax and zero method syntax.
+ * A strategy's request for a member of the generated mapper class, in one of two shapes: a {@link Field} initialized
+ * once, or a {@link Method} with a statement body. Two requests with an equal {@code dedupKey} share one member. The
+ * {@link Codegen} of the requesting rule gets the reference to the member with {@link CodeContext#member(String)} and
+ * the same {@code dedupKey}.
  *
- * <p>A {@link Method} request is how a strategy emits a <b>statement sequence</b> without a composable statement
- * shape in this SPI (design D1/D2 of change {@code add-setter-assembly}): the statements live in the requested
- * member and the rule still renders one expression — a call to it. The stage dispatches on the shape the
- * strategy declared and never selects a shape of its own, the same rule that lets the forms of a {@link Codegen}
- * coexist.
+ * <p>With a {@link Method} request, a strategy puts a <b>statement sequence</b> into the member, and its rule still
+ * renders one expression: a call to it.
  *
- * <p>A strategy that needs an inline (non-shared) value — e.g. a per-call {@code SimpleDateFormat}, which is not
- * thread-safe — declares no member request and renders it inline instead.
+ * <p>A strategy that needs a value that is not shared, such as a {@code SimpleDateFormat} for each call, which is not
+ * thread-safe, declares no member request and renders the value inline.
  *
  * <p>Construct only via {@link #field(TypeName, CodeBlock, String)} and
  * {@link #method(String, TypeName, List, CodeBlock, String)}.
@@ -43,8 +36,8 @@ public abstract class MemberRequest {
 
     /**
      * A method member returning {@code returnType} over {@code parameters}, with {@code body} as its complete
-     * statement body. {@code nameHint} seeds the class-scope name allocation: the stage still owns the final
-     * name, so a hint that collides is disambiguated rather than honoured verbatim.
+     * statement body. Percolate makes the name of the method from
+     * {@code nameHint}, and gives it a different one if the hint is already in use.
      */
     public static MemberRequest method(
             final String nameHint,

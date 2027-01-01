@@ -127,7 +127,7 @@ public class Premise {
 
     /**
      * The target of the goal for a source without a branch: the goal itself without its branches. It needs a declaration
-     * of the author, which is a source of the return value, or parts of the target. Without one, the engine refuses the
+     * of the author, which is a source of the return value, or parts of the target. Without one, percolate refuses the
      * rule with the text {@code reason}.
      */
     public static Premise otherwise(final TypeUse target, final String reason) {
