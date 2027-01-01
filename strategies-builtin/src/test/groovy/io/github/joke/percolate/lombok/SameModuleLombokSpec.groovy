@@ -33,6 +33,39 @@ class SameModuleLombokSpec extends Specification {
         first << ['lombok', 'percolate']
     }
 
+    def 'a generic class gets its builder from Lombok, with #first first'() {
+        def lombok = lombok()
+        def percolate = new PercolateProcessor()
+
+        when:
+        def compilation = Compiler.javac()
+                .withProcessors(first == 'lombok' ? [lombok, percolate] : [percolate, lombok])
+                .compile(
+                        JavaFileObjects.forSourceLines('test.Box',
+                                'package test;',
+                                '@lombok.Value @lombok.Builder public class Box<T> { T content; }'),
+                        JavaFileObjects.forSourceLines('test.A', 'package test;', 'public class A {}'),
+                        JavaFileObjects.forSourceLines('test.C', 'package test;', 'public class C {}'),
+                        JavaFileObjects.forSourceLines('test.TheMapper',
+                                'package test;',
+                                '@io.github.joke.percolate.Mapper',
+                                'public interface TheMapper {',
+                                '    @io.github.joke.percolate.Map(target = "content", source = "box.content")',
+                                '    Box<C> map(Box<A> box);',
+                                '    default C convert(A a) { return new C(); }',
+                                '}'))
+
+        then:
+        0 * _
+
+        expect:
+        compilation.errors() == []
+        compilation.generatedSourceFile('test.TheMapperImpl').get().getCharContent(true).contains('Box.<C>builder()')
+
+        where:
+        first << ['lombok', 'percolate']
+    }
+
     def 'a misspelled name in a Lombok class is reported one time, with #first first'() {
         when:
         def compilation = compile(first, 'person.nmae')
