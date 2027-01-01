@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;

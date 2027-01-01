@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
-import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.accessor.Read;
+import io.github.joke.percolate.spi.type.Member;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Set;

@@ -1,10 +1,10 @@
 package io.github.joke.percolate.docs.extending;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ConversionStep;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.ConversionStep;
+import io.github.joke.percolate.spi.conversion.Goal;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeKind;
 

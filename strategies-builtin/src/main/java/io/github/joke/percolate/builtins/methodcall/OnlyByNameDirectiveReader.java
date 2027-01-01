@@ -2,10 +2,10 @@ package io.github.joke.percolate.builtins.methodcall;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.OnlyByName;
-import io.github.joke.percolate.spi.CallableSink;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Extension;
+import io.github.joke.percolate.spi.directive.CallableSink;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import javax.lang.model.element.ExecutableElement;
 import lombok.NoArgsConstructor;
 

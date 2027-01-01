@@ -1,10 +1,10 @@
 package io.github.joke.percolate.builtins.option;
 
-import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.CompilerOption;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.RuleStrategy;
+import io.github.joke.percolate.spi.conversion.Answer;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.CompilerOption.oneOf;

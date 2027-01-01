@@ -44,7 +44,7 @@ class ProcessorOptionsSpec extends Specification {
     private static ProcessorOptions options(final boolean docTags) {
         ProcessorOptions.builder()
                 .debugGraphs(false)
-                .nullness(new NullnessOptions([] as Set, [] as Set, io.github.joke.percolate.spi.Nullability.NON_NULL, false))
+                .nullness(new NullnessOptions([] as Set, [] as Set, io.github.joke.percolate.spi.type.Nullability.NON_NULL, false))
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)

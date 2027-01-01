@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;

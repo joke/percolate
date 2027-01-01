@@ -3,11 +3,11 @@ package io.github.joke.percolate.builtins.subtype;
 import com.google.auto.service.AutoService;
 import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.MapSubtype;
-import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import java.util.Map;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.ExecutableElement;
@@ -16,7 +16,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.builtins.AnnotationEntries.entriesOf;
 import static io.github.joke.percolate.builtins.AnnotationEntries.writtenMembers;
-import static io.github.joke.percolate.spi.DirectiveInput.structured;
+import static io.github.joke.percolate.spi.directive.DirectiveInput.structured;
 import static java.util.Objects.requireNonNull;
 
 // Reads a method's @MapSubtype/@MapSubtypeList declarations into one branch each. A branch gives the two classes as

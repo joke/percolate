@@ -1,11 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.spi.Answer;
-import io.github.joke.percolate.spi.Conversion;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.RuleStrategy;
+import io.github.joke.percolate.spi.conversion.Answer;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.function.Supplier;

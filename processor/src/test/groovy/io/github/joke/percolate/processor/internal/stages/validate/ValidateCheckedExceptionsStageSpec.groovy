@@ -5,12 +5,12 @@ import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.internal.graph.MethodPlan
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder
 import io.github.joke.percolate.processor.test.Graphs
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.type.TypeUse
+import io.github.joke.percolate.spi.method.MethodCandidate
+import io.github.joke.percolate.spi.conversion.Premise
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.ResolvedMethod
-import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.method.ResolvedMethod
+import io.github.joke.percolate.spi.conversion.Rule
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

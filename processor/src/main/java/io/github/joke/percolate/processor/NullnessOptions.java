@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor;
 
-import io.github.joke.percolate.spi.Nullability;
+import io.github.joke.percolate.spi.type.Nullability;
 import java.util.Set;
 import lombok.Value;
 

@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.assembly
 
-import io.github.joke.percolate.spi.Property
+import io.github.joke.percolate.spi.construction.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag

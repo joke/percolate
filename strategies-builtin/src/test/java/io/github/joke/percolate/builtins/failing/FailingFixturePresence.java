@@ -1,7 +1,7 @@
 package io.github.joke.percolate.builtins.failing;
 
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Presence;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Presence;
 
 /** Test-only presence type with a defect for {@code examples.failing.Maybe}. It matches no other type. */
 public final class FailingFixturePresence implements Presence {

@@ -5,7 +5,7 @@ import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MethodDirectives
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject

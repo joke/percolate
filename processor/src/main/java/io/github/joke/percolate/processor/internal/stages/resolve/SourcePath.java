@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Set;
 import javax.lang.model.element.Element;

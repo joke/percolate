@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.processor.model.Fill;
-import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,7 +15,7 @@ import lombok.Value;
 import lombok.With;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.conversion.Goal.ARGUMENT;
 import static java.util.stream.Collectors.toCollection;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;

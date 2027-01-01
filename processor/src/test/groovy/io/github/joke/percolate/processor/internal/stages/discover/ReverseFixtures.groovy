@@ -6,8 +6,8 @@ import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.NamedMethod
 import io.github.joke.percolate.processor.model.UnmappedLevels
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
 
 /** Plain directives for the specs of the derivation. */

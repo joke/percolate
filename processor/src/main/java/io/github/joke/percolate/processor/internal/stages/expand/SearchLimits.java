@@ -3,9 +3,9 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.LinkedHashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -15,8 +15,8 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
-import static io.github.joke.percolate.spi.Premise.Kind.FROM;
 import static io.github.joke.percolate.spi.Subjects.none;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.FROM;
 import static java.util.stream.Stream.concat;
 
 // What no strategy is permitted to do, because the selection or the end of the search depends on it. Each violation is

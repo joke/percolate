@@ -1,7 +1,7 @@
 package io.github.joke.percolate.builtins.test
 
-import io.github.joke.percolate.spi.ConversionStep
-import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.conversion.ConversionStep
+import io.github.joke.percolate.spi.conversion.Rule
 
 import java.util.function.Consumer
 import java.util.stream.Stream

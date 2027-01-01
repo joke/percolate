@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.discover
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.ReverseDeclaration
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subject
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name

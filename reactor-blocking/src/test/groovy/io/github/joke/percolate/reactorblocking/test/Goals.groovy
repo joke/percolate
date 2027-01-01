@@ -1,8 +1,8 @@
 package io.github.joke.percolate.reactorblocking.test
 
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.type.TypeUse
 
 /** Builds the goals that the engine gives to a strategy, for unit specs that ask one strategy on its own. */
 final class Goals {

@@ -1,20 +1,20 @@
 package io.github.joke.percolate.builtins.table;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.lang.model.type.TypeMirror;
 
-import static io.github.joke.percolate.spi.Premise.each;
-import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.conversion.Premise.each;
+import static io.github.joke.percolate.spi.conversion.Premise.source;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.EACH;
 
 /**
  * Test-only strategy of a third party for its own type with keys and values, {@code tables.Table}. It is inert

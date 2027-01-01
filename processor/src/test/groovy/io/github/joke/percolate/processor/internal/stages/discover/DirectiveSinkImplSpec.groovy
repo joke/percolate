@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.model.ReverseDeclaration
 import io.github.joke.percolate.processor.model.IgnoredPath
-import io.github.joke.percolate.spi.UnmappedLevel
-import io.github.joke.percolate.spi.UnmappedSide
-import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.directive.UnmappedLevel
+import io.github.joke.percolate.spi.directive.UnmappedSide
+import io.github.joke.percolate.spi.directive.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject

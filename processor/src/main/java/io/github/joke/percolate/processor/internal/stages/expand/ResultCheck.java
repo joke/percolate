@@ -1,12 +1,12 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.spi.Place;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Place;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;

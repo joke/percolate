@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Refusal;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -17,13 +17,13 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO_STEP;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.TEXT_STEP;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Rule.Kind.CALL;
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.Rule.Kind.EACH;
-import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
-import static io.github.joke.percolate.spi.Rule.Kind.USE;
-import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CONVERT;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.EACH;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.PRESENT;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.USE;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.WRAP;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The types of source and target decide the structure of a mapping (design D1 of change structure-by-type). Of the

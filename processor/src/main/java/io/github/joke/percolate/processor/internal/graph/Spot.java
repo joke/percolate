@@ -1,14 +1,14 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Place;
+import io.github.joke.percolate.spi.conversion.Place;
 import java.util.List;
 import java.util.stream.Stream;
 import lombok.AllArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Goal.ARGUMENT;
-import static io.github.joke.percolate.spi.Premise.Kind.FROM;
+import static io.github.joke.percolate.spi.conversion.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.FROM;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;

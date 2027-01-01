@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.construction.Property;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;

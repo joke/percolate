@@ -1,23 +1,23 @@
 package io.github.joke.percolate.builtins.text;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ConversionAnswer;
-import io.github.joke.percolate.spi.ConversionStep;
-import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.ConversionAnswer;
+import io.github.joke.percolate.spi.conversion.ConversionStep;
+import io.github.joke.percolate.spi.conversion.Decline;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.builtins.Labels.conversion;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
 import static io.github.joke.percolate.spi.Weights.LAST_RESORT;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
 
 // Converts the source of a goal to a text, and a text that is the source to the target, with the form of the other
 // type. It is offered only for the source itself, so the result of a step never becomes a text, and a constant is not

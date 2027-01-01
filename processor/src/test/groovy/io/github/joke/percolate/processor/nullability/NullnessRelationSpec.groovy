@@ -1,15 +1,15 @@
 package io.github.joke.percolate.processor.nullability
 
 import io.github.joke.percolate.processor.test.CompilerProbe
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.Nullability
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.annotation.processing.ProcessingEnvironment
 import javax.lang.model.util.ElementFilter
-import static io.github.joke.percolate.spi.Modifiability.MODIFIABLE
-import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE
+import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE
+import static io.github.joke.percolate.spi.type.Modifiability.UNMODIFIABLE
 
 /**
  * {@link NullnessRelation} and {@link Supertypes} over the real compiler: which value fits which demand, and what a type

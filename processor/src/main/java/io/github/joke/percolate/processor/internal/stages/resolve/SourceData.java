@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.Member;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.stream.Stream;

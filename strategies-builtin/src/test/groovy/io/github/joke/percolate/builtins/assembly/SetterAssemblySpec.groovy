@@ -1,12 +1,12 @@
 package io.github.joke.percolate.builtins.assembly
 
-import io.github.joke.percolate.spi.Property
+import io.github.joke.percolate.spi.construction.Property
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
-import io.github.joke.percolate.spi.Shape
+import io.github.joke.percolate.spi.construction.Shape
 import javax.lang.model.element.ElementKind
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror

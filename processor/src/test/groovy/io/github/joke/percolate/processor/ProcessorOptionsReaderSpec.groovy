@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor
 
 import io.github.joke.percolate.processor.model.UnmappedLevels
-import io.github.joke.percolate.spi.UnmappedLevel
-import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.directive.UnmappedLevel
+import io.github.joke.percolate.spi.type.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -76,7 +76,7 @@ class ProcessorOptionsReaderSpec extends Specification {
         def input = ['com.example.Nullable'] as Set
         def options = ProcessorOptions.builder()
                 .debugGraphs(false)
-                .nullness(new NullnessOptions(input, [] as Set, io.github.joke.percolate.spi.Nullability.NON_NULL, false))
+                .nullness(new NullnessOptions(input, [] as Set, io.github.joke.percolate.spi.type.Nullability.NON_NULL, false))
                 .localsFinal(false)
                 .localsVar(false)
                 .parametersFinal(false)

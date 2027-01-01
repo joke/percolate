@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;

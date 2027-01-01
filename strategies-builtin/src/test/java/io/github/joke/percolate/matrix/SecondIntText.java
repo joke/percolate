@@ -2,8 +2,8 @@ package io.github.joke.percolate.matrix;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TextForm;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.TextForm;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import javax.lang.model.type.TypeKind;
 

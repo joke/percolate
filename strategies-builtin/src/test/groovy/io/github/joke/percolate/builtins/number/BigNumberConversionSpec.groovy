@@ -2,10 +2,10 @@ package io.github.joke.percolate.builtins.number
 
 import io.github.joke.percolate.builtins.test.Steps
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Decline
-import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.conversion.Decline
+import io.github.joke.percolate.spi.code.CodeContext
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.builtins.test.Goals
 import spock.lang.Specification

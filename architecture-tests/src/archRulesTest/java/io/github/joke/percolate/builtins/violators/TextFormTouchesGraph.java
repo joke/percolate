@@ -1,7 +1,7 @@
 package io.github.joke.percolate.builtins.violators;
 
 import io.github.joke.percolate.processor.internal.graph.violators.GraphNode;
-import io.github.joke.percolate.spi.TextForm;
+import io.github.joke.percolate.spi.conversion.TextForm;
 
 /** Violates: an extension may not touch the engine graph. */
 public class TextFormTouchesGraph implements TextForm {

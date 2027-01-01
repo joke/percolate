@@ -3,16 +3,16 @@ package io.github.joke.percolate.builtins.methodcall;
 import com.google.auto.service.AutoService;
 import com.groupcdg.pitest.annotations.CoverageIgnore;
 import io.github.joke.percolate.Ambient;
-import io.github.joke.percolate.spi.CallableSink;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Extension;
+import io.github.joke.percolate.spi.directive.CallableSink;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.VariableElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Visibility.INHERITED;
+import static io.github.joke.percolate.spi.directive.Visibility.INHERITED;
 
 // Publishes each @Ambient-annotated parameter as a named, Visibility.INHERITED scope input (design D5/D7 of
 // change decouple-engine-from-strategy-semantics): an explicit Ambient.value() overrides the published name,

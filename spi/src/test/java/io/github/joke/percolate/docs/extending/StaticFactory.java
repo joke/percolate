@@ -1,26 +1,26 @@
 package io.github.joke.percolate.docs.extending;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Construction;
-import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.Shape;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.construction.Construction;
+import io.github.joke.percolate.spi.construction.Property;
+import io.github.joke.percolate.spi.construction.Shape;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.Member;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.lang.model.element.TypeElement;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Premise.member;
-import static io.github.joke.percolate.spi.Property.required;
-import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
-import static io.github.joke.percolate.spi.Shape.BUILDER;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.construction.Property.required;
+import static io.github.joke.percolate.spi.construction.Shape.BUILDER;
+import static io.github.joke.percolate.spi.conversion.Premise.member;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.BUILD;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // tag::strategy[]

@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
-import io.github.joke.percolate.spi.Member
-import io.github.joke.percolate.spi.Read
+import io.github.joke.percolate.spi.type.Member
+import io.github.joke.percolate.spi.accessor.Read
 import io.github.joke.percolate.spi.ResolveCtx
 import spock.lang.Specification
 import spock.lang.Tag

@@ -1,20 +1,20 @@
 package io.github.joke.percolate.builtins.failing;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Place;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
+import io.github.joke.percolate.spi.conversion.Answer;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Place;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CONVERT;
 
 /**
  * Test-only strategy whose texts throw, which percolate asks for after the search: the reason of its refusal for

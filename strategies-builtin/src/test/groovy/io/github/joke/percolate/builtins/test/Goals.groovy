@@ -1,10 +1,10 @@
 package io.github.joke.percolate.builtins.test
 
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.type.Nullability
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 
 import javax.lang.model.type.TypeMirror
 

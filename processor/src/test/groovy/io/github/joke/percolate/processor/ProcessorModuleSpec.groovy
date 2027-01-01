@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor
 
 import io.github.joke.percolate.processor.model.UnmappedLevels
-import io.github.joke.percolate.spi.UnmappedLevel
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.directive.UnmappedLevel
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.processor.internal.stages.resolve.ResolveNamesStage
 import io.github.joke.percolate.processor.internal.stages.Stage
 import io.github.joke.percolate.processor.internal.stages.discover.DiscoverAbstractMethodsStage
@@ -28,21 +28,21 @@ import io.github.joke.percolate.processor.internal.stages.validate.ValidateMetho
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateNoDuplicateTargetsStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateOptionConsumptionStage
 import io.github.joke.percolate.processor.internal.stages.validate.ValidateSourceParametersStage
-import io.github.joke.percolate.spi.Accessor
-import io.github.joke.percolate.spi.Construction
-import io.github.joke.percolate.spi.Conversion
-import io.github.joke.percolate.spi.DirectiveReader
-import io.github.joke.percolate.spi.RuleStrategy
+import io.github.joke.percolate.spi.accessor.Accessor
+import io.github.joke.percolate.spi.construction.Construction
+import io.github.joke.percolate.spi.conversion.Conversion
+import io.github.joke.percolate.spi.directive.DirectiveReader
+import io.github.joke.percolate.spi.conversion.RuleStrategy
 import io.github.joke.percolate.spi.Extension
-import io.github.joke.percolate.spi.Container
-import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.spi.container.Container
+import io.github.joke.percolate.spi.conversion.TextForm
 import javax.lang.model.element.Element
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
 import javax.lang.model.type.TypeKind
-import io.github.joke.percolate.spi.Presence
-import io.github.joke.percolate.spi.Sequence
-import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.container.Presence
+import io.github.joke.percolate.spi.container.Sequence
+import io.github.joke.percolate.spi.type.Nullability
 import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults
 import spock.lang.Specification
 import spock.lang.Subject

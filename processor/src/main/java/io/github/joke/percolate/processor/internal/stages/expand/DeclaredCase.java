@@ -5,11 +5,11 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
-import static io.github.joke.percolate.spi.Rule.Kind.CALL;
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
-import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
-import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.BUILD;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CONVERT;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.PRESENT;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.WRAP;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 

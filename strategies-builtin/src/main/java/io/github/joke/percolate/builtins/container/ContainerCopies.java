@@ -1,10 +1,10 @@
 package io.github.joke.percolate.builtins.container;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Sequence;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Sequence;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -13,8 +13,8 @@ import java.util.TreeMap;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Codegen.inferred;
-import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE;
+import static io.github.joke.percolate.spi.code.Codegen.inferred;
+import static io.github.joke.percolate.spi.type.Modifiability.UNMODIFIABLE;
 
 // The containers that percolate copies, and the code of each copy (design D5 of change element-nullness): each
 // Sequence that states a copy, and Collection and Map. ContainerCopy makes an offer for

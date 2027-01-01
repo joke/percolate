@@ -2,14 +2,14 @@ package io.github.joke.percolate.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Answer;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -17,12 +17,12 @@ import lombok.NoArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Premise.each;
-import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Subjects.none;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.conversion.Premise.each;
+import static io.github.joke.percolate.spi.conversion.Premise.source;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.EACH;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
 
 // Maps a map entry by entry: each key and each value is converted on its own, and the result is a new map of the class
 // that the target type selects. A map is not a container, because it has two contents.

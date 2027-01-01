@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.model.IgnoredPath
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subject
 
 import spock.lang.Specification

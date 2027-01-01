@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor
 import io.github.joke.percolate.processor.nullability.ClassFileNullness
 import io.github.joke.percolate.processor.nullability.HiddenTypeAnnotations
 import io.github.joke.percolate.processor.test.FakeElements
-import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.type.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 

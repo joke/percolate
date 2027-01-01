@@ -2,7 +2,7 @@ package io.github.joke.percolate.reactor
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.reactor.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject

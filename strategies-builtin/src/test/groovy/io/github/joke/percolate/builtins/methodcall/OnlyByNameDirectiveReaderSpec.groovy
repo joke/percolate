@@ -1,8 +1,8 @@
 package io.github.joke.percolate.builtins.methodcall
 
 import io.github.joke.percolate.OnlyByName
-import io.github.joke.percolate.spi.CallableSink
-import io.github.joke.percolate.spi.DirectiveSink
+import io.github.joke.percolate.spi.directive.CallableSink
+import io.github.joke.percolate.spi.directive.DirectiveSink
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

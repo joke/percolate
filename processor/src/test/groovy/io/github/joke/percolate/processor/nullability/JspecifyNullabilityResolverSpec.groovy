@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.nullability
 
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.type.TypeUse
+import io.github.joke.percolate.spi.type.Nullability
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -27,9 +27,9 @@ import javax.tools.SimpleJavaFileObject
 import javax.tools.ToolProvider
 import java.util.concurrent.atomic.AtomicReference
 
-import static io.github.joke.percolate.spi.Modifiability.MODIFIABLE
-import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE
-import static io.github.joke.percolate.spi.Modifiability.VIEW
+import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE
+import static io.github.joke.percolate.spi.type.Modifiability.UNMODIFIABLE
+import static io.github.joke.percolate.spi.type.Modifiability.VIEW
 
 @Tag('unit')
 class JspecifyNullabilityResolverSpec extends Specification {

@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.container;
 
-import io.github.joke.percolate.spi.Place;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Place;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

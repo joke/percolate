@@ -2,15 +2,15 @@ package io.github.joke.percolate.builtins.contract;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ConversionStep;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.ConversionStep;
+import io.github.joke.percolate.spi.conversion.Goal;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Codegen.statements;
+import static io.github.joke.percolate.spi.code.Codegen.statements;
 
 /** A conversion that gives statements and takes a name for a local variable. */
 public final class StampFixtureConversion implements Conversion {

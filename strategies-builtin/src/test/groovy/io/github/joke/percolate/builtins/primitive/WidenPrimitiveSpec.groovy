@@ -1,17 +1,17 @@
 package io.github.joke.percolate.builtins.primitive
 
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.builtins.test.Steps
 
 import javax.lang.model.type.TypeVisitor
-import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.code.CodeContext
 import io.github.joke.percolate.lib.javapoet.TypeName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Nullability
+import io.github.joke.percolate.spi.type.Nullability
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.builtins.test.Goals
-import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.conversion.Rule
 import spock.lang.Specification
 import spock.lang.Tag
 

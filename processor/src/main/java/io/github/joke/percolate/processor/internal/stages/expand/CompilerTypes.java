@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.nullability.Supertypes;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.TypeElement;
@@ -14,7 +14,7 @@ import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
+import static io.github.joke.percolate.spi.type.TypeUse.nonNull;
 import static java.util.Arrays.stream;
 
 // The answers of the seam that the compiler gives about types.

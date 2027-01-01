@@ -4,10 +4,10 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
 import io.github.joke.percolate.processor.internal.stages.MapperStopped
 import io.github.joke.percolate.processor.model.CallableDeclarations
-import io.github.joke.percolate.spi.CallableSink
-import io.github.joke.percolate.spi.Visibility
-import io.github.joke.percolate.spi.DirectiveReader
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.directive.CallableSink
+import io.github.joke.percolate.spi.directive.Visibility
+import io.github.joke.percolate.spi.directive.DirectiveReader
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import spock.lang.Specification
 import spock.lang.Tag
 

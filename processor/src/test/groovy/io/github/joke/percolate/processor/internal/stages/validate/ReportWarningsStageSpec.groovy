@@ -5,13 +5,13 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.Binding
 import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.model.MethodTree
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.processor.internal.graph.PlanWalk
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
-import io.github.joke.percolate.spi.Place
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.conversion.Place
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.conversion.Rule
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

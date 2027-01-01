@@ -1,9 +1,16 @@
 package io.github.joke.percolate.spi;
 
+import io.github.joke.percolate.spi.container.Container;
+import io.github.joke.percolate.spi.container.ContainerView;
+import io.github.joke.percolate.spi.container.Presence;
+import io.github.joke.percolate.spi.container.Sequence;
+import io.github.joke.percolate.spi.conversion.TextForm;
+import io.github.joke.percolate.spi.type.TypeQuestions;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Optional;
 
-import static io.github.joke.percolate.spi.Container.ARRAY;
+import static io.github.joke.percolate.spi.container.Container.ARRAY;
 
 /** The questions about the extensions on the processor path. */
 public interface ExtensionQuestions extends TypeQuestions {

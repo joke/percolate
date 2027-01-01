@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.internal.stages
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.StepOrigin
 import io.github.joke.percolate.spi.Extension
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

@@ -1,17 +1,17 @@
 package io.github.joke.percolate.builtins.container;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Sequence;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Sequence;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Collections;
 import java.util.Optional;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.builtins.container.StreamContainer.STREAM;
-import static io.github.joke.percolate.spi.Codegen.inferred;
+import static io.github.joke.percolate.spi.code.Codegen.inferred;
 
 // What List and Set share: they differ only by their names.
 abstract class CollectionContainer implements Sequence {

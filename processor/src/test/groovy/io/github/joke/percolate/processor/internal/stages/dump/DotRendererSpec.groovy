@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.dump
 
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Refusal
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.conversion.Refusal
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject

@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.PlanWalk;
 import io.github.joke.percolate.processor.internal.stages.Stage;
-import io.github.joke.percolate.spi.DirectiveInput;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
 import jakarta.inject.Inject;
 import java.util.HashSet;
 import java.util.List;

@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
-import io.github.joke.percolate.spi.Decline
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.conversion.Decline
+import io.github.joke.percolate.spi.conversion.Premise
 import static io.github.joke.percolate.processor.test.FakeElements.param
 import spock.lang.Specification
 import spock.lang.Subject

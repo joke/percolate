@@ -1,13 +1,13 @@
 package io.github.joke.percolate.builtins.container
 
-import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.container.ContainerView
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.container.Presence
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.Sequence
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.container.Sequence
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.builtins.test.Goals
 import spock.lang.Specification
@@ -16,8 +16,8 @@ import spock.lang.Tag
 
 import javax.lang.model.type.TypeMirror
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL
-import static io.github.joke.percolate.spi.Nullability.NULLABLE
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL
+import static io.github.joke.percolate.spi.type.Nullability.NULLABLE
 
 /** {@link ValueWrapping}: one value into a container. */
 @Tag('unit')

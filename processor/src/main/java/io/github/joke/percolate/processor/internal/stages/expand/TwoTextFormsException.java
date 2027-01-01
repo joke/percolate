@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.conversion.Refusal;
 import lombok.Getter;
 
 // How ResolveCtx#textForm refuses the goal of the strategy that asks. It does not return, so no strategy can forget the

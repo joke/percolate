@@ -1,11 +1,11 @@
 package io.github.joke.percolate.builtins.assembly;
 
 import io.github.joke.percolate.builtins.PropertyNames;
-import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Subjects;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.construction.Property;
+import io.github.joke.percolate.spi.type.Member;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Property.optional;
+import static io.github.joke.percolate.spi.construction.Property.optional;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toMap;

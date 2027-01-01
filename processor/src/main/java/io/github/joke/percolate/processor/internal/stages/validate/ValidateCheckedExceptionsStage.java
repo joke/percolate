@@ -6,11 +6,11 @@ import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.Signatures;
-import io.github.joke.percolate.spi.MethodCandidate;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.ResolvedMethod;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.method.MethodCandidate;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import jakarta.inject.Inject;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -19,9 +19,9 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.Diagnostic.error;
-import static io.github.joke.percolate.spi.Premise.Kind.EACH;
-import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.EACH;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.PRESENT;
+import static io.github.joke.percolate.spi.type.TypeUse.nonNull;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;
 

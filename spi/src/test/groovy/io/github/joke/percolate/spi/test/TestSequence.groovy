@@ -1,10 +1,10 @@
 package io.github.joke.percolate.spi.test
 
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Sequence
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.container.Sequence
+import io.github.joke.percolate.spi.type.TypeUse
 
 /** A sequence that states only what it must, so that each default of {@link Sequence} stays in effect. */
 class TestSequence implements Sequence {

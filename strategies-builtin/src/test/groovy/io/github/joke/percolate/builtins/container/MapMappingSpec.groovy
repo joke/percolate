@@ -1,15 +1,15 @@
 package io.github.joke.percolate.builtins.container
 
-import io.github.joke.percolate.spi.Modifiability
+import io.github.joke.percolate.spi.type.Modifiability
 import java.util.function.UnaryOperator
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Refusal
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.conversion.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.conversion.Rule
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.builtins.test.Goals
 import spock.lang.Specification
@@ -153,7 +153,7 @@ class MapMappingSpec extends Specification {
         def from = TypeUse.nonNull(sourceMirror, key, value)
         MapMapping subject = Spy()
         def target = new MapMapping.Result(targetType, targetType.arguments[0], targetType.arguments[1])
-        def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.Codegen)
+        def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.code.Codegen)
         UnaryOperator<CodeBlock> finished = { it }
 
         when:

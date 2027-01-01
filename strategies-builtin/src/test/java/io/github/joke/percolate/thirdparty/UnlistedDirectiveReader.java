@@ -1,8 +1,8 @@
 package io.github.joke.percolate.thirdparty;
 
-import io.github.joke.percolate.spi.CallableSink;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.directive.CallableSink;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import javax.lang.model.element.ExecutableElement;
 
 // Declares each method with @Unlisted as one that is called only by its name.

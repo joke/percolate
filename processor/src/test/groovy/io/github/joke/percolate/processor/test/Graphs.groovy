@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.test
 
-import io.github.joke.percolate.spi.Answer
-import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.conversion.Answer
+import io.github.joke.percolate.spi.conversion.Goal
 import io.github.joke.percolate.spi.ResolveCtx
 import java.util.stream.Stream
 import io.github.joke.percolate.lib.javapoet.CodeBlock
@@ -14,17 +14,17 @@ import io.github.joke.percolate.processor.internal.graph.MethodPlan
 import io.github.joke.percolate.processor.internal.graph.Operand
 import io.github.joke.percolate.processor.internal.graph.RuleNode
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePath
-import io.github.joke.percolate.spi.RuleStrategy
+import io.github.joke.percolate.spi.conversion.RuleStrategy
 import io.github.joke.percolate.spi.Extension
-import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Receiver
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.ThisReceiver
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.method.MethodCandidate
+import io.github.joke.percolate.spi.type.Nullability
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.method.Receiver
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.method.ThisReceiver
+import io.github.joke.percolate.spi.type.TypeUse
 
 import javax.lang.model.element.Element
 

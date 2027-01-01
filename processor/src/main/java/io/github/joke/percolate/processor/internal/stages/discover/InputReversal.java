@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.model.MethodDirectives;
-import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.Reversal;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
+import io.github.joke.percolate.spi.directive.Reversal;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.List;

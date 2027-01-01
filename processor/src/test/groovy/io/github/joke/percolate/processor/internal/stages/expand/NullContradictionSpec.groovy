@@ -1,13 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.Place
-import io.github.joke.percolate.spi.Presence
-import io.github.joke.percolate.spi.Refusal
+import io.github.joke.percolate.spi.container.ContainerView
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.conversion.Place
+import io.github.joke.percolate.spi.container.Presence
+import io.github.joke.percolate.spi.conversion.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.Sequence
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.container.Sequence
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject
@@ -194,7 +194,7 @@ class NullContradictionSpec extends Specification {
 
     def 'a source that differs only in a type argument is a contradiction: #assignable, #fits'() {
         def source = type('ArrayList', nullable('String'))
-        def target = type('List', type('String')).withNullness(io.github.joke.percolate.spi.Nullability.NULLABLE)
+        def target = type('List', type('String')).withNullness(io.github.joke.percolate.spi.type.Nullability.NULLABLE)
 
         when:
         def refusal = contradiction.differentParts(source, target)

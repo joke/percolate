@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins
 
-import io.github.joke.percolate.spi.Reversal
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.DirectiveSink
-import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.directive.Reversal
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.directive.DirectiveSink
+import io.github.joke.percolate.spi.conversion.Goal
 import io.github.joke.percolate.spi.Subject
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification

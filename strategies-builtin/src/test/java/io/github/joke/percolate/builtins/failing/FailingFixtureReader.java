@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.failing;
 
-import io.github.joke.percolate.spi.CallableSink;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
-import io.github.joke.percolate.spi.LevelSink;
+import io.github.joke.percolate.spi.directive.CallableSink;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
+import io.github.joke.percolate.spi.directive.LevelSink;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.TypeElement;
 

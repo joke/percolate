@@ -1,17 +1,17 @@
 package io.github.joke.percolate.builtins.lookup;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ConversionStep;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.ConversionStep;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.type.Member;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.ConversionStep.constant;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static io.github.joke.percolate.spi.conversion.ConversionStep.constant;
+import static io.github.joke.percolate.spi.type.Nullability.NULLABLE;
 import static java.util.stream.Collectors.joining;
 
 /**

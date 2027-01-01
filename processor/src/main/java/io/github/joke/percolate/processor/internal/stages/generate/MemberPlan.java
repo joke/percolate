@@ -7,14 +7,14 @@ import io.github.joke.percolate.lib.javapoet.NameAllocator;
 import io.github.joke.percolate.lib.javapoet.ParameterSpec;
 import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.processor.HelperStyle;
-import io.github.joke.percolate.spi.MemberRequest;
+import io.github.joke.percolate.spi.code.MemberRequest;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.lib.javapoet.MethodSpec.methodBuilder;
-import static io.github.joke.percolate.spi.MemberRequest.method;
+import static io.github.joke.percolate.spi.code.MemberRequest.method;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 

@@ -1,9 +1,9 @@
 package io.github.joke.percolate.reactor.test
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Body
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.code.Body
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
 
 /**
  * The context of a step with one value and at most one body, so that a spec can render a code that is composed of

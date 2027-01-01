@@ -2,8 +2,8 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
 import io.github.joke.percolate.processor.internal.graph.Input;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
@@ -11,8 +11,8 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Premise.Kind.INPUT;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.INPUT;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toUnmodifiableList;

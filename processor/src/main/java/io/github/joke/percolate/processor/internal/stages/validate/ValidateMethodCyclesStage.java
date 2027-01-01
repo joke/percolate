@@ -7,7 +7,7 @@ import io.github.joke.percolate.processor.internal.graph.PlanWalk;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
-import io.github.joke.percolate.spi.ThisReceiver;
+import io.github.joke.percolate.spi.method.ThisReceiver;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Map;

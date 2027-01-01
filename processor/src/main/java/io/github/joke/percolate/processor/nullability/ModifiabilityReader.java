@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.nullability;
 
-import io.github.joke.percolate.spi.Modifiability;
+import io.github.joke.percolate.spi.type.Modifiability;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -10,9 +10,9 @@ import javax.lang.model.AnnotatedConstruct;
 import javax.lang.model.element.AnnotationMirror;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Modifiability.MODIFIABLE;
-import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE;
-import static io.github.joke.percolate.spi.Modifiability.VIEW;
+import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE;
+import static io.github.joke.percolate.spi.type.Modifiability.UNMODIFIABLE;
+import static io.github.joke.percolate.spi.type.Modifiability.VIEW;
 import static java.util.stream.Collectors.toUnmodifiableSet;
 
 // The one reader of the marks for modifiability (design D6 of change add-unmodifiable-collections). Only the simple

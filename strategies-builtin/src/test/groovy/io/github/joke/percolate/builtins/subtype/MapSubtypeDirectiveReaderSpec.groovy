@@ -2,8 +2,8 @@ package io.github.joke.percolate.builtins.subtype
 
 import com.google.testing.compile.Compiler
 import com.google.testing.compile.JavaFileObjects
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.DirectiveSink
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.directive.DirectiveSink
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

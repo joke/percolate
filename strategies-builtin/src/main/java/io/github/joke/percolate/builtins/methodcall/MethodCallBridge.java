@@ -2,30 +2,30 @@ package io.github.joke.percolate.builtins.methodcall;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
-import io.github.joke.percolate.spi.CallParameter;
-import io.github.joke.percolate.spi.CallableMethods;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Decline;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.MethodCandidate;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.conversion.Answer;
+import io.github.joke.percolate.spi.conversion.Decline;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
+import io.github.joke.percolate.spi.method.CallParameter;
+import io.github.joke.percolate.spi.method.CallableMethods;
+import io.github.joke.percolate.spi.method.MethodCandidate;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.CALL;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.type.TypeUse.nonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Gives a target type by calling a method that returns it: one rule for each method, with one premise for each

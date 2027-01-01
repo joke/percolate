@@ -1,11 +1,11 @@
 package io.github.joke.percolate.builtins.failing;
 
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Sequence;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Presence;
+import io.github.joke.percolate.spi.container.Sequence;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 
 /** Test-only: a sequence that is also a presence type. No service file of the tests names it. */

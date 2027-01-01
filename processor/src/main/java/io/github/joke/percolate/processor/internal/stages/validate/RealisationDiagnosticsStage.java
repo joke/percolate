@@ -9,7 +9,7 @@ import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.spi.Subjects;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;

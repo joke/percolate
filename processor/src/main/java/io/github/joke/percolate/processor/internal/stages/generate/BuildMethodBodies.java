@@ -6,7 +6,7 @@ import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.MethodPlan;
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder;
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.Optional;
 import java.util.Set;

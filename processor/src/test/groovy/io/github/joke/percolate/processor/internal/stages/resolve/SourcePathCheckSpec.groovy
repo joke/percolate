@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.resolve
 
 import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.model.Bind
-import io.github.joke.percolate.spi.Read
+import io.github.joke.percolate.spi.accessor.Read
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification

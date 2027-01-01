@@ -2,10 +2,10 @@ package io.github.joke.percolate.processor.internal.stages.resolve
 
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.NamedMethod
-import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.MethodCandidate
+import io.github.joke.percolate.spi.method.CallableMethods
+import io.github.joke.percolate.spi.method.MethodCandidate
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.ThisReceiver
+import io.github.joke.percolate.spi.method.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

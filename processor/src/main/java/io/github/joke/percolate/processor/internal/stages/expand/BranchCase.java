@@ -2,17 +2,17 @@ package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Refusal;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Goal.ARGUMENT;
-import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
-import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
+import static io.github.joke.percolate.spi.conversion.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.BRANCH;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.PRESENT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The goal with declared branches for the subtypes of its source. The rules for an absent source come first, because

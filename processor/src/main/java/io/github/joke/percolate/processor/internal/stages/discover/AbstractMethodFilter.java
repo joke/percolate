@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import jakarta.inject.Inject;
 import java.util.List;
 import lombok.NoArgsConstructor;

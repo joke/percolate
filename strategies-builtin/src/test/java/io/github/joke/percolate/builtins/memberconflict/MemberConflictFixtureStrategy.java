@@ -2,19 +2,19 @@ package io.github.joke.percolate.builtins.memberconflict;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
-import static io.github.joke.percolate.spi.MemberRequest.field;
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.code.MemberRequest.field;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CONVERT;
 
 /**
  * Test-only fixture, registered via {@code META-INF/services} for the {@code strategies-builtin} test classpath

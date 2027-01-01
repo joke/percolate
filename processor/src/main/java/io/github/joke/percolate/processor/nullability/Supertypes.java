@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.nullability;
 
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Map;

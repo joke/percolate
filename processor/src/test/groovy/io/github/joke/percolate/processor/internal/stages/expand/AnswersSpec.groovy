@@ -1,11 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.spi.Conversion
-import io.github.joke.percolate.spi.Decline
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Refusal
+import io.github.joke.percolate.spi.conversion.Conversion
+import io.github.joke.percolate.spi.conversion.Decline
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.conversion.Refusal
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.RuleStrategy
+import io.github.joke.percolate.spi.conversion.RuleStrategy
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag

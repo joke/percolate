@@ -1,10 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Shape;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.construction.Construction;
+import io.github.joke.percolate.spi.construction.Shape;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
@@ -12,7 +12,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Shape.refused;
+import static io.github.joke.percolate.spi.construction.Shape.refused;
 import static java.lang.String.join;
 import static java.util.Comparator.comparingInt;
 import static java.util.stream.Collectors.toUnmodifiableList;

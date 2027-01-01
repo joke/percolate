@@ -2,10 +2,10 @@ package io.github.joke.percolate.processor
 
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
 import io.github.joke.percolate.spi.CompilerOption
-import io.github.joke.percolate.spi.DirectiveReader
+import io.github.joke.percolate.spi.directive.DirectiveReader
 import io.github.joke.percolate.spi.Extension
-import io.github.joke.percolate.spi.Presence
-import io.github.joke.percolate.spi.Sequence
+import io.github.joke.percolate.spi.container.Presence
+import io.github.joke.percolate.spi.container.Sequence
 import spock.lang.Specification
 import spock.lang.Tag
 

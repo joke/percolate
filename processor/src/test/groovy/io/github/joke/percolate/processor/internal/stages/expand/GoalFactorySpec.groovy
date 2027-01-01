@@ -2,11 +2,11 @@ package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey
 import io.github.joke.percolate.processor.internal.graph.Binding
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Read
-import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.accessor.Read
+import io.github.joke.percolate.spi.conversion.Rule
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import javax.lang.model.util.Types

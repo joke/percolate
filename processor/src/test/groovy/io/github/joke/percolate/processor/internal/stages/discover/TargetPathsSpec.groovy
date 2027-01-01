@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 
-import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.conversion.Goal
 import spock.lang.Specification
 import spock.lang.Tag
 

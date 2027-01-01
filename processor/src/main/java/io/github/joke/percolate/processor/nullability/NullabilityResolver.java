@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.nullability;
 
-import io.github.joke.percolate.spi.Modifiability;
-import io.github.joke.percolate.spi.Nullability;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.Modifiability;
+import io.github.joke.percolate.spi.type.Nullability;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import javax.lang.model.element.Element;
 import javax.lang.model.type.TypeMirror;

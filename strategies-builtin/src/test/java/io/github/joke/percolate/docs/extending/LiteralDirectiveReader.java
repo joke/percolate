@@ -1,9 +1,9 @@
 package io.github.joke.percolate.docs.extending;
 
-import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import java.util.List;
 import javax.lang.model.element.AnnotationMirror;
 import javax.lang.model.element.ExecutableElement;

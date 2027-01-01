@@ -1,10 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
-import io.github.joke.percolate.spi.CallParameter;
-import io.github.joke.percolate.spi.CallableMethods;
-import io.github.joke.percolate.spi.MethodCandidate;
-import io.github.joke.percolate.spi.ResolvedMethod;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.method.CallParameter;
+import io.github.joke.percolate.spi.method.CallableMethods;
+import io.github.joke.percolate.spi.method.MethodCandidate;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.function.Function;
 import java.util.function.Predicate;

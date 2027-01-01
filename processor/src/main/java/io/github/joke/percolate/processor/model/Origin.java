@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.model;
 
-import io.github.joke.percolate.spi.MethodCandidate;
+import io.github.joke.percolate.spi.method.MethodCandidate;
 import lombok.Value;
 
 // Where a called method comes from. Of two methods with the same parameter types, the earlier one wins.

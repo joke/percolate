@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
-import io.github.joke.percolate.spi.Construction
+import io.github.joke.percolate.spi.construction.Construction
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Shape
+import io.github.joke.percolate.spi.construction.Shape
 import spock.lang.Specification
 import spock.lang.Tag
 

@@ -1,15 +1,15 @@
 package io.github.joke.percolate.processor.nullability
 
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Types
 
-import static io.github.joke.percolate.spi.Modifiability.MODIFIABLE
-import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE
-import static io.github.joke.percolate.spi.Modifiability.VIEW
+import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE
+import static io.github.joke.percolate.spi.type.Modifiability.UNMODIFIABLE
+import static io.github.joke.percolate.spi.type.Modifiability.VIEW
 
 /** {@link Supertypes}: the mark for modifiability of a type argument that stands for a type variable. */
 @Tag('unit')

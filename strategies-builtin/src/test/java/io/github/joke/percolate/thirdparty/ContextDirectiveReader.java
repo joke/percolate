@@ -1,13 +1,13 @@
 package io.github.joke.percolate.thirdparty;
 
-import io.github.joke.percolate.spi.CallableSink;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.directive.CallableSink;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.VariableElement;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Visibility.INHERITED;
+import static io.github.joke.percolate.spi.directive.Visibility.INHERITED;
 
 // Translates @FromContext into an inherited scope input of each method that percolate generates or can call.
 public final class ContextDirectiveReader implements DirectiveReader {

@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor
 
 import io.github.joke.percolate.spi.ExtensionQuestions
-import io.github.joke.percolate.spi.MemberQuestions
+import io.github.joke.percolate.spi.type.MemberQuestions
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TypeQuestions
+import io.github.joke.percolate.spi.type.TypeQuestions
 import spock.lang.Specification
 import spock.lang.Tag
 

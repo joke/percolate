@@ -1,14 +1,14 @@
 package io.github.joke.percolate.processor.model;
 
-import io.github.joke.percolate.spi.UnmappedLevel;
-import io.github.joke.percolate.spi.UnmappedSide;
+import io.github.joke.percolate.spi.directive.UnmappedLevel;
+import io.github.joke.percolate.spi.directive.UnmappedSide;
 import java.util.Map;
 import lombok.Value;
 
-import static io.github.joke.percolate.spi.UnmappedLevel.ERROR;
-import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE;
-import static io.github.joke.percolate.spi.UnmappedSide.SOURCE;
-import static io.github.joke.percolate.spi.UnmappedSide.TARGET;
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.ERROR;
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.IGNORE;
+import static io.github.joke.percolate.spi.directive.UnmappedSide.SOURCE;
+import static io.github.joke.percolate.spi.directive.UnmappedSide.TARGET;
 
 // The level of each side for unmapped properties, as it applies at one place: the compiler options, the mapper type, or
 // a method. No later stage knows where a level comes from.

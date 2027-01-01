@@ -1,10 +1,10 @@
 package io.github.joke.percolate.processor
 
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.spi.Container
+import io.github.joke.percolate.spi.type.TypeUse
+import io.github.joke.percolate.spi.container.Container
 import io.github.joke.percolate.spi.Extension
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.spi.conversion.TextForm
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import spock.lang.Specification
 import spock.lang.Tag

@@ -2,12 +2,12 @@ package io.github.joke.percolate.builtins.temporal;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ConversionStep;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.ConversionStep;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;

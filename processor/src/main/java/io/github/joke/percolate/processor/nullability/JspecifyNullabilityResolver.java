@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.nullability;
 
-import io.github.joke.percolate.spi.Modifiability;
-import io.github.joke.percolate.spi.Nullability;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.Modifiability;
+import io.github.joke.percolate.spi.type.Nullability;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -22,8 +22,8 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.type.Nullability.NULLABLE;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 import static java.util.stream.Stream.concat;

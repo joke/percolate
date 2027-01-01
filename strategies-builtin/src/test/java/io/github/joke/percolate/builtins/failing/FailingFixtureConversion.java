@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.failing;
 
-import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ConversionAnswer;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.ConversionAnswer;
+import io.github.joke.percolate.spi.conversion.Goal;
 import java.util.stream.Stream;
 
 import static java.util.Objects.requireNonNull;

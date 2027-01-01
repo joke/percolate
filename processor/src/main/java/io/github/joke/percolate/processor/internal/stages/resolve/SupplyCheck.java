@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
-import io.github.joke.percolate.spi.UnmappedLevel;
+import io.github.joke.percolate.spi.construction.Property;
+import io.github.joke.percolate.spi.directive.UnmappedLevel;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
@@ -13,8 +13,8 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.UnmappedLevel.ERROR;
-import static io.github.joke.percolate.spi.UnmappedLevel.WARN;
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.ERROR;
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.WARN;
 import static java.lang.String.join;
 import static java.util.function.Function.identity;
 import static java.util.function.Predicate.not;

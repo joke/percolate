@@ -2,7 +2,7 @@ package io.github.joke.percolate.builtins.container;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;

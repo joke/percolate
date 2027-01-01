@@ -1,13 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.ScopeInputOverride
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.Visibility
+import io.github.joke.percolate.spi.directive.Visibility
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

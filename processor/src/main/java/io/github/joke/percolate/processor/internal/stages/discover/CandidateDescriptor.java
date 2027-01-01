@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
-import io.github.joke.percolate.spi.Receiver;
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.method.Receiver;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import java.util.Set;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.Modifier;

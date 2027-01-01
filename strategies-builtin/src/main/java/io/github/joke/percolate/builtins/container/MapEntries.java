@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.container;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Body;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Codegen;
+import io.github.joke.percolate.spi.code.Body;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.code.Codegen;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 import javax.lang.model.type.TypeMirror;

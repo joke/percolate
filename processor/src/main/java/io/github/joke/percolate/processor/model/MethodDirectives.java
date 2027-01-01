@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.model;
 
-import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import java.util.List;
 import java.util.Map;
 import lombok.AllArgsConstructor;
@@ -9,9 +9,10 @@ import lombok.Value;
 
 import static io.github.joke.percolate.processor.model.UnmappedLevels.DEFAULTS;
 
-// One method's raw, un-validated io.github.joke.percolate.spi.DirectiveSink recordings (design D7 of change
+// One method's raw, un-validated io.github.joke.percolate.spi.directive.DirectiveSink recordings (design D7 of change
 // decouple-engine-from-strategy-semantics) — every reader's bind/input/reject call, merged — and the scope inputs
-// from io.github.joke.percolate.spi.CallableSink.scopeInput (design D5 of change move-shared-decisions-into-engine),
+// from io.github.joke.percolate.spi.directive.CallableSink.scopeInput (design D5 of change
+// move-shared-decisions-into-engine),
 // before the duplicate-target and source-root rules diagnose and the binding tree is built (see BindingTree).
 @Value
 @AllArgsConstructor

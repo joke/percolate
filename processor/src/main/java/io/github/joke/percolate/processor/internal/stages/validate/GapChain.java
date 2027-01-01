@@ -15,7 +15,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Premise.Kind.BRANCH;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.BRANCH;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Stream.concat;
 

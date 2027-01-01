@@ -1,10 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
-import io.github.joke.percolate.spi.Property
-import io.github.joke.percolate.spi.Read
+import io.github.joke.percolate.spi.construction.Property
+import io.github.joke.percolate.spi.accessor.Read
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subject
-import io.github.joke.percolate.spi.UnmappedLevel
+import io.github.joke.percolate.spi.directive.UnmappedLevel
 import spock.lang.Specification
 import spock.lang.Tag
 

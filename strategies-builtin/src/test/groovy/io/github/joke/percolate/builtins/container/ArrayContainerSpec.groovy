@@ -2,9 +2,9 @@ package io.github.joke.percolate.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.ParameterizedTypeName
-import io.github.joke.percolate.spi.Container
+import io.github.joke.percolate.spi.container.Container
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.builtins.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject

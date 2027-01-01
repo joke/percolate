@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.MapperContext;
-import io.github.joke.percolate.spi.CallableMethods;
-import io.github.joke.percolate.spi.ResolvedMethod;
-import io.github.joke.percolate.spi.ThisReceiver;
+import io.github.joke.percolate.spi.method.CallableMethods;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
+import io.github.joke.percolate.spi.method.ThisReceiver;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.List;

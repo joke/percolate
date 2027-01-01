@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.nullability
 
-import io.github.joke.percolate.spi.Modifiability
+import io.github.joke.percolate.spi.type.Modifiability
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -11,9 +11,9 @@ import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.DeclaredType
 
-import static io.github.joke.percolate.spi.Modifiability.MODIFIABLE
-import static io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE
-import static io.github.joke.percolate.spi.Modifiability.VIEW
+import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE
+import static io.github.joke.percolate.spi.type.Modifiability.UNMODIFIABLE
+import static io.github.joke.percolate.spi.type.Modifiability.VIEW
 
 /** {@link ModifiabilityReader}: the mark that the annotations of the places of a type say. */
 @Tag('unit')
