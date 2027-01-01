@@ -9,10 +9,10 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 2. The marks of a parameter
 
-- [ ] 2.1 Write a compile test for each scenario of `collection-modifiability`. Run each case with a difference for both orders of the names. Where possible, run the mapper with a method that changes its argument, and do not only compare the generated code. Verify that the cases with a difference fail for one order before 2.2, and commit them together with it.
-- [ ] 2.2 Give `CallParameters.of` all declarations of the method (design D3), and combine the marks (design D2). Verify with `CallParametersSpec`: one row for each row of the table in D2, one for a mark at a part, and one for a method with one declaration. Verify with `CallableMethodFilterSpec` that only declarations with the same receiver are given.
-- [ ] 2.3 Verify that `SharedModifiabilityMatrixSpec`, `UnmodifiableMatrixSpec`, `InheritedMethodMatrixSpec` and `NamedMethodMatrixSpec` pass without a change.
-- [ ] 2.4 Add the rule to the limits in the section about modifiability in `collections.adoc`. Verify with `./gradlew antora --no-configuration-cache`.
+- [x] 2.1 Write a compile test for each scenario of `collection-modifiability`. Run each case with a difference for both orders of the names. Where possible, run the mapper with a method that changes its argument, and do not only compare the generated code. Verify that the cases with a difference fail for one order before 2.2, and commit them together with it.
+- [x] 2.2 Give `CallParameters.of` all declarations of the method (design D3), and combine the marks (design D2). Verify with `CallParametersSpec`: one row for each row of the table in D2, one for a mark at a part, and one for a method with one declaration. Verify with `CallableMethodFilterSpec` that only declarations with the same receiver are given.
+- [x] 2.3 Verify that `SharedModifiabilityMatrixSpec`, `UnmodifiableMatrixSpec`, `InheritedMethodMatrixSpec` and `NamedMethodMatrixSpec` pass without a change.
+- [x] 2.4 Add the rule to the limits in the section about modifiability in `collections.adoc`. Verify with `./gradlew antora --no-configuration-cache`.
 
 ## 3. Full verification
 
