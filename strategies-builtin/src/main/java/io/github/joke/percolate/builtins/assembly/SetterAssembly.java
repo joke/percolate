@@ -1,18 +1,18 @@
 package io.github.joke.percolate.builtins.assembly;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Extension;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Shape;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.construction.Construction;
+import io.github.joke.percolate.spi.construction.Shape;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Shape.SETTERS;
+import static io.github.joke.percolate.spi.construction.Shape.SETTERS;
 import static javax.lang.model.element.ElementKind.CLASS;
 
 // The form of a JavaBean: a constructor without parameters, and then one setter for each property.

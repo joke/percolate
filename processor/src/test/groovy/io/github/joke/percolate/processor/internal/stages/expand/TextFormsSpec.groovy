@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.spi.conversion.TextForm
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -67,7 +67,7 @@ class TextFormsSpec extends Specification {
 
     def 'two forms refuse the goal'() {
         TextForms subject = Spy(constructorArgs: [[]])
-        def refusal = io.github.joke.percolate.spi.Refusal.of(Subjects.none(), 'two')
+        def refusal = io.github.joke.percolate.spi.conversion.Refusal.of(Subjects.none(), 'two')
 
         when:
         subject.one(type, ctx)

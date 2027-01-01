@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.HashSet;
 import java.util.Set;

@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TextForm;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.TextForm;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;

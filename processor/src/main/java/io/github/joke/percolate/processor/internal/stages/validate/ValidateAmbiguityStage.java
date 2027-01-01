@@ -8,8 +8,8 @@ import io.github.joke.percolate.processor.internal.graph.PlanWalk;
 import io.github.joke.percolate.processor.internal.graph.RuleNode;
 import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.Stage;
-import io.github.joke.percolate.spi.MethodCandidate;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.method.MethodCandidate;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -21,7 +21,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.internal.stages.validate.FailureCode.AMBIGUOUS;
 import static io.github.joke.percolate.processor.internal.stages.validate.FailureCode.AMBIGUOUS_USING;
-import static io.github.joke.percolate.spi.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CALL;
 import static java.lang.String.join;
 import static java.util.Comparator.comparing;
 import static java.util.Objects.requireNonNull;

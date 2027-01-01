@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.subtype;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Body;
-import io.github.joke.percolate.spi.CodeContext;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.code.Body;
+import io.github.joke.percolate.spi.code.CodeContext;
 import java.util.Map;
 import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.VisibleForTesting;

@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.model
 
-import io.github.joke.percolate.spi.MethodCandidate
-import io.github.joke.percolate.spi.ThisReceiver
+import io.github.joke.percolate.spi.method.MethodCandidate
+import io.github.joke.percolate.spi.method.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Tag
 

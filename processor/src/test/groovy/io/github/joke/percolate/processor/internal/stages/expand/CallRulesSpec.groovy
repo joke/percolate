@@ -4,11 +4,11 @@ import io.github.joke.percolate.processor.ParameterNames
 import io.github.joke.percolate.processor.internal.graph.Input
 import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.model.FieldReceiver
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.conversion.Premise
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.ThisReceiver
+import io.github.joke.percolate.spi.method.ThisReceiver
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

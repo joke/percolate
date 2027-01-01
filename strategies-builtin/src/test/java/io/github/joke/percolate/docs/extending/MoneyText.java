@@ -1,10 +1,10 @@
 package io.github.joke.percolate.docs.extending;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TextForm;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.conversion.TextForm;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 
 // tag::form[]

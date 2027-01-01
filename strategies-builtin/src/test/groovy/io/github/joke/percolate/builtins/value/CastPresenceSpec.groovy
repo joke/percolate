@@ -2,15 +2,15 @@ package io.github.joke.percolate.builtins.value
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.container.Presence
 import io.github.joke.percolate.builtins.test.Rendering
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
-import static io.github.joke.percolate.spi.Codegen.inferred
+import static io.github.joke.percolate.spi.code.Codegen.inferred
 
 /** {@link CastPresence}: a presence type as another one adopts it. */
 @Tag('unit')

@@ -2,8 +2,8 @@ package io.github.joke.percolate.builtins.contract;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Presence;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Presence;
 
 /** A container with a defect: it is created with a diamond, and its code does not state this. */
 public final class BareFixtureContainer implements Presence {

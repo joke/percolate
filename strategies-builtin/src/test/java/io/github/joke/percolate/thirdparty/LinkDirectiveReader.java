@@ -1,18 +1,18 @@
 package io.github.joke.percolate.thirdparty;
 
-import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
 import io.github.joke.percolate.spi.Subject;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import java.util.List;
 import java.util.Optional;
 import javax.lang.model.element.ExecutableElement;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.DirectiveInput.scalar;
-import static io.github.joke.percolate.spi.Reversal.refused;
-import static io.github.joke.percolate.spi.Reversal.replacedBy;
+import static io.github.joke.percolate.spi.directive.DirectiveInput.scalar;
+import static io.github.joke.percolate.spi.directive.Reversal.refused;
+import static io.github.joke.percolate.spi.directive.Reversal.replacedBy;
 
 // Translates @Link into a binding with its option, and @Mirror into a reverse declaration.
 public final class LinkDirectiveReader implements DirectiveReader {

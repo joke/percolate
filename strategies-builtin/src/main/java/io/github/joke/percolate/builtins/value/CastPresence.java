@@ -4,13 +4,13 @@ import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.lib.javapoet.ParameterizedTypeName;
 import io.github.joke.percolate.lib.javapoet.TypeName;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Presence;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Presence;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Codegen.Form.INFERRED;
+import static io.github.joke.percolate.spi.code.Codegen.Form.INFERRED;
 
 // A presence type as another one sees it when it adopts its value: a read whose type the compiler finds only from its
 // place has a cast to the type that it gives. The other one puts the read inside of its own code, where the engine adds

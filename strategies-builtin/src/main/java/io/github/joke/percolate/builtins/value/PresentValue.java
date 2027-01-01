@@ -4,30 +4,30 @@ import com.google.auto.service.AutoService;
 import io.github.joke.percolate.builtins.assembly.DirectAssign;
 import io.github.joke.percolate.builtins.container.OptionalContainer;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Body;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.Body;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.ContainerView;
+import io.github.joke.percolate.spi.container.Presence;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Codegen.Form.INFERRED;
-import static io.github.joke.percolate.spi.Codegen.inferred;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
-import static io.github.joke.percolate.spi.Premise.present;
-import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.code.Codegen.Form.INFERRED;
+import static io.github.joke.percolate.spi.code.Codegen.inferred;
+import static io.github.joke.percolate.spi.conversion.Premise.present;
+import static io.github.joke.percolate.spi.conversion.Premise.source;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.PRESENT;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.type.Nullability.NULLABLE;
 
 // Maps a value that can be absent into a target that accepts absence: the present value is converted, and an absent
 // value stays absent. A value is absent if it is null or an empty Presence container. The target accepts

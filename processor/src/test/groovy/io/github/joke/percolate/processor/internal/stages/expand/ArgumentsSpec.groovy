@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Refusal
-import io.github.joke.percolate.spi.Rule
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.conversion.Refusal
+import io.github.joke.percolate.spi.conversion.Rule
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject

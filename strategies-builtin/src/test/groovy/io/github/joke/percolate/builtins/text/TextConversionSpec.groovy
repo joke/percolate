@@ -1,16 +1,16 @@
 package io.github.joke.percolate.builtins.text
 
 import io.github.joke.percolate.builtins.test.Steps
-import io.github.joke.percolate.spi.Decline
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.conversion.Decline
+import io.github.joke.percolate.spi.conversion.Premise
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.TextForm
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.conversion.TextForm
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.builtins.Labels
 import io.github.joke.percolate.builtins.test.Goals
-import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.code.Codegen
 import spock.lang.Specification
 import spock.lang.Tag
 

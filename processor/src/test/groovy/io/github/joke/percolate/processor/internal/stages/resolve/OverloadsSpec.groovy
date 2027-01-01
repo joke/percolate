@@ -1,12 +1,12 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
 import io.github.joke.percolate.processor.internal.stages.expand.Specificity
-import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.MethodCandidate
+import io.github.joke.percolate.spi.method.CallableMethods
+import io.github.joke.percolate.spi.method.MethodCandidate
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.ResolvedMethod
-import io.github.joke.percolate.spi.ThisReceiver
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.method.ResolvedMethod
+import io.github.joke.percolate.spi.method.ThisReceiver
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 

@@ -1,5 +1,6 @@
 package io.github.joke.percolate.spi;
 
+import io.github.joke.percolate.spi.conversion.Rule;
 import lombok.experimental.UtilityClass;
 
 /**

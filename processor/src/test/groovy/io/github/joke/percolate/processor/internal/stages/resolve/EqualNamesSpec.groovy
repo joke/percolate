@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
-import io.github.joke.percolate.spi.UnmappedLevel
+import io.github.joke.percolate.spi.directive.UnmappedLevel
 import io.github.joke.percolate.processor.model.Fill
-import io.github.joke.percolate.spi.Property
+import io.github.joke.percolate.spi.construction.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subject
 import spock.lang.Specification

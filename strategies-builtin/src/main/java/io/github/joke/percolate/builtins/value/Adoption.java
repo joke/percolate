@@ -1,15 +1,15 @@
 package io.github.joke.percolate.builtins.value;
 
 import io.github.joke.percolate.lib.javapoet.TypeName;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Presence;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Presence;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Codegen.Form.INFERRED;
+import static io.github.joke.percolate.spi.code.Codegen.Form.INFERRED;
 
 // How one presence type takes the value of another one. A value of the same type is taken as it is.
 @NoArgsConstructor

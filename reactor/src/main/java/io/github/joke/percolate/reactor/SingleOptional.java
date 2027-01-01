@@ -2,22 +2,22 @@ package io.github.joke.percolate.reactor;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Body;
-import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
+import io.github.joke.percolate.spi.code.Body;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.reactor.MonoContainer.MONO;
-import static io.github.joke.percolate.spi.Premise.present;
-import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.Rule.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.conversion.Premise.present;
+import static io.github.joke.percolate.spi.conversion.Premise.source;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.PRESENT;
 
 // Maps a Mono into a Mono of an Optional, which also emits for an empty source. It is one step less than a map that
 // wraps each value, and that one would stay empty.

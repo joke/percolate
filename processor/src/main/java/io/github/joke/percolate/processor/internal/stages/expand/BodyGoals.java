@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -10,10 +10,10 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.internal.graph.Binding.NONE;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO_STEP;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
-import static io.github.joke.percolate.spi.Premise.Kind.BRANCH;
-import static io.github.joke.percolate.spi.Premise.Kind.EACH;
-import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.BRANCH;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.EACH;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.OTHERWISE;
+import static io.github.joke.percolate.spi.type.Nullability.NULLABLE;
 
 // The key of the goal behind a premise with a body of its own: the content of a lambda or of a branch.
 @RequiredArgsConstructor

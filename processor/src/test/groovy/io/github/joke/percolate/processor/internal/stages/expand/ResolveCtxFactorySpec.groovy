@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.ProcessorOptions
 import io.github.joke.percolate.processor.internal.stages.CompleteTypes
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
-import io.github.joke.percolate.spi.CallableMethods
+import io.github.joke.percolate.spi.method.CallableMethods
 import spock.lang.Specification
 import spock.lang.Tag
 

@@ -1,13 +1,13 @@
 package io.github.joke.percolate.builtins
 
-import io.github.joke.percolate.spi.Accessor
-import io.github.joke.percolate.spi.Construction
-import io.github.joke.percolate.spi.Container
-import io.github.joke.percolate.spi.Conversion
-import io.github.joke.percolate.spi.DirectiveReader
+import io.github.joke.percolate.spi.accessor.Accessor
+import io.github.joke.percolate.spi.construction.Construction
+import io.github.joke.percolate.spi.container.Container
+import io.github.joke.percolate.spi.conversion.Conversion
+import io.github.joke.percolate.spi.directive.DirectiveReader
 import io.github.joke.percolate.spi.Extension
-import io.github.joke.percolate.spi.RuleStrategy
-import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.spi.conversion.RuleStrategy
+import io.github.joke.percolate.spi.conversion.TextForm
 import spock.lang.Specification
 import spock.lang.Tag
 

@@ -3,10 +3,10 @@ package io.github.joke.percolate.processor.internal.stages.validate
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.processor.internal.stages.resolve.Shapes
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Property
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.construction.Property
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Shape
+import io.github.joke.percolate.spi.construction.Shape
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

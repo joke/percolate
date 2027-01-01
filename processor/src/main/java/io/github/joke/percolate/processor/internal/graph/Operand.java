@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.conversion.Premise;
 import java.util.Optional;
 import lombok.Value;
 

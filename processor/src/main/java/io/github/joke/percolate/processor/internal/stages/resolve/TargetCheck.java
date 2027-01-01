@@ -2,12 +2,12 @@ package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
-import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.Subject;
-import io.github.joke.percolate.spi.TypeUse;
-import io.github.joke.percolate.spi.UnmappedLevel;
+import io.github.joke.percolate.spi.construction.Property;
+import io.github.joke.percolate.spi.construction.Shape;
+import io.github.joke.percolate.spi.directive.UnmappedLevel;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.conversion.Goal.ARGUMENT;
 import static java.lang.String.join;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;

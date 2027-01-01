@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.model;
 import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.internal.graph.Binding;
 import io.github.joke.percolate.processor.internal.graph.MethodInputs;
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Value;

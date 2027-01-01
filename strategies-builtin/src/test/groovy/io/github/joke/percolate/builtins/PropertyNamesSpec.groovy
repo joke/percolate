@@ -1,7 +1,7 @@
 package io.github.joke.percolate.builtins
 
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 

@@ -1,19 +1,19 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.spi.ContainerView;
-import io.github.joke.percolate.spi.Place;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.container.ContainerView;
+import io.github.joke.percolate.spi.conversion.Place;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.BUILD;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.BUILD;
 
 // Why the source does not feed the declared target: it can be absent, or a type argument has a different nullness
 // (design D4 of change move-shared-decisions-into-engine). Percolate never generates a check that throws, so the author

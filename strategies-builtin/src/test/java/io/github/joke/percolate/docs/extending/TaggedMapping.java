@@ -2,17 +2,17 @@ package io.github.joke.percolate.docs.extending;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.TypeUse;
 import io.github.joke.percolate.spi.Weights;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.stream.Stream;
 
-import static io.github.joke.percolate.spi.Codegen.statements;
+import static io.github.joke.percolate.spi.code.Codegen.statements;
 
 // tag::strategy[]
 // Maps the value of a Tagged<S> to a Tagged<T> and keeps the tag. The code is a complete method body.

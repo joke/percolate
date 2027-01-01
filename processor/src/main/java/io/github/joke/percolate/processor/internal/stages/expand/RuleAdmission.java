@@ -1,18 +1,18 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Refusal;
-import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.Rule;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Premise.Kind.MEMBER;
-import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
-import static io.github.joke.percolate.spi.Premise.Kind.OTHERWISE;
-import static io.github.joke.percolate.spi.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.MEMBER;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.NAMED;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.OTHERWISE;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CALL;
 
 // The rules of the engine about which offered rule a goal can use.
 @RequiredArgsConstructor

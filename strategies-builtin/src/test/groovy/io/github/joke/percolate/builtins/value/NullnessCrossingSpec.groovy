@@ -1,24 +1,24 @@
 package io.github.joke.percolate.builtins.value
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Refusal
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.type.TypeUse
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.type.Nullability
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.conversion.Refusal
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.conversion.Premise
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.builtins.test.Goals
-import io.github.joke.percolate.spi.Answer
-import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.Presence
-import io.github.joke.percolate.spi.Sequence
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.spi.conversion.Answer
+import io.github.joke.percolate.spi.container.ContainerView
+import io.github.joke.percolate.spi.container.Presence
+import io.github.joke.percolate.spi.container.Sequence
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.conversion.TextForm
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -31,7 +31,7 @@ import javax.lang.model.type.TypeMirror
  * {@link NullnessCrossing} unit-tested mock-only over the {@link ResolveCtx} type-query seam (change
  * {@code cutover-strategies-to-mock-seam}): the refusal and the coalesce over-emission are driven entirely by stubbed seam
  * questions over opaque {@link TypeMirror} tokens; the literals come from a
- * mocked {@link io.github.joke.percolate.spi.TextForm}. No javac.
+ * mocked {@link io.github.joke.percolate.spi.conversion.TextForm}. No javac.
  */
 @Tag('unit')
 class NullnessCrossingSpec extends Specification {

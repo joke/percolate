@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.internal.stages;
 
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
-import io.github.joke.percolate.spi.Modifiability;
-import io.github.joke.percolate.spi.Nullability;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.Modifiability;
+import io.github.joke.percolate.spi.type.Nullability;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Objects;
 import java.util.Optional;
 import javax.lang.model.element.Element;

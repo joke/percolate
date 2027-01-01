@@ -1,14 +1,14 @@
 package io.github.joke.percolate.builtins.assembly
 
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.conversion.Premise
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.builtins.test.Goals
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.Sequence
-import io.github.joke.percolate.spi.Codegen
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.container.Sequence
+import io.github.joke.percolate.spi.code.Codegen
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -99,7 +99,7 @@ class DirectAssignSpec extends Specification {
 
     def 'a source that never changes is used although percolate copies its type'() {
         def marked = TypeUse.nonNull(target)
-                .withModifiability(io.github.joke.percolate.spi.Modifiability.UNMODIFIABLE)
+                .withModifiability(io.github.joke.percolate.spi.type.Modifiability.UNMODIFIABLE)
         javax.lang.model.element.TypeElement list = Mock()
         javax.lang.model.element.Name name = Mock()
 
@@ -117,7 +117,7 @@ class DirectAssignSpec extends Specification {
         usable
     }
 
-    private static io.github.joke.percolate.spi.CodeContext singleInput(final CodeBlock value) {
-        [value: { -> value }] as io.github.joke.percolate.spi.CodeContext
+    private static io.github.joke.percolate.spi.code.CodeContext singleInput(final CodeBlock value) {
+        [value: { -> value }] as io.github.joke.percolate.spi.code.CodeContext
     }
 }

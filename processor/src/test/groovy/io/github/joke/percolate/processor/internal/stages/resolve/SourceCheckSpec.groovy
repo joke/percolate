@@ -4,7 +4,7 @@ import static io.github.joke.percolate.processor.test.Graphs.call
 import static io.github.joke.percolate.processor.test.FakeElements.param
 import static io.github.joke.percolate.processor.test.FakeElements.method
 import java.util.stream.Stream
-import io.github.joke.percolate.spi.CallableMethods
+import io.github.joke.percolate.spi.method.CallableMethods
 import io.github.joke.percolate.processor.internal.graph.MethodInputs
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.IgnoredPath
@@ -12,8 +12,8 @@ import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.UnmappedLevels
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subject
-import io.github.joke.percolate.spi.UnmappedLevel
-import io.github.joke.percolate.spi.UnmappedSide
+import io.github.joke.percolate.spi.directive.UnmappedLevel
+import io.github.joke.percolate.spi.directive.UnmappedSide
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -24,9 +24,9 @@ import static io.github.joke.percolate.processor.test.Graphs.input
 import static io.github.joke.percolate.processor.test.Graphs.inputs
 import static io.github.joke.percolate.processor.test.Graphs.sourcePath
 import static io.github.joke.percolate.processor.test.Graphs.type
-import static io.github.joke.percolate.spi.UnmappedLevel.ERROR
-import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE
-import static io.github.joke.percolate.spi.UnmappedLevel.WARN
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.ERROR
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.IGNORE
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.WARN
 
 /** What nothing reads of the sources, and which ignored sources the check asks for. */
 @Tag('unit')

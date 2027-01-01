@@ -1,7 +1,7 @@
 package io.github.joke.percolate.builtins.violators;
 
 import io.github.joke.percolate.processor.internal.graph.violators.GraphNode;
-import io.github.joke.percolate.spi.Conversion;
+import io.github.joke.percolate.spi.conversion.Conversion;
 
 /** Violates: an extension may not touch the engine graph. */
 public class ConversionTouchesGraph implements Conversion {

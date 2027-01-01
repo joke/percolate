@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages
 
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.Nullability
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.processor.test.FakeElements

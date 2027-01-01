@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.generate;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import java.util.Set;
 import javax.lang.model.element.TypeElement;
 import lombok.Value;

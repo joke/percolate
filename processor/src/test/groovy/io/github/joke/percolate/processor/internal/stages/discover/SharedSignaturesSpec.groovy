@@ -1,24 +1,24 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.model.ReverseDeclaration
-import io.github.joke.percolate.spi.UnmappedLevel
-import io.github.joke.percolate.spi.UnmappedSide
+import io.github.joke.percolate.spi.directive.UnmappedLevel
+import io.github.joke.percolate.spi.directive.UnmappedSide
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.ScopeInputOverride
 import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.processor.nullability.NullnessRelation
-import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.directive.DirectiveInput
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.CallableDeclarations
-import io.github.joke.percolate.spi.DirectiveSink
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.directive.DirectiveSink
+import io.github.joke.percolate.spi.type.Nullability
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subject
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.spi.Visibility
+import io.github.joke.percolate.spi.type.TypeUse
+import io.github.joke.percolate.spi.directive.Visibility
 import spock.lang.Specification
 import spock.lang.Tag
 

@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph;
 
-import io.github.joke.percolate.spi.Decline;
-import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.conversion.Decline;
+import io.github.joke.percolate.spi.conversion.Refusal;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.Getter;

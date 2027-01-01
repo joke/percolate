@@ -1,13 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
 import io.github.joke.percolate.processor.internal.stages.expand.MemberAccess
-import io.github.joke.percolate.spi.Construction
-import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.construction.Construction
+import io.github.joke.percolate.spi.container.ContainerView
+import io.github.joke.percolate.spi.container.Presence
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Sequence
-import io.github.joke.percolate.spi.Shape
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.container.Sequence
+import io.github.joke.percolate.spi.construction.Shape
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 

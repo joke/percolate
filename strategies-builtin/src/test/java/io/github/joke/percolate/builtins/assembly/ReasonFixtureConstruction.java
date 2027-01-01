@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.assembly;
 
-import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Shape;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.construction.Construction;
+import io.github.joke.percolate.spi.construction.Shape;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 

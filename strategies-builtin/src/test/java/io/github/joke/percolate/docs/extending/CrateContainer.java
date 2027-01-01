@@ -2,10 +2,10 @@ package io.github.joke.percolate.docs.extending;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Presence;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Presence;
 
-import static io.github.joke.percolate.spi.Codegen.inferred;
+import static io.github.joke.percolate.spi.code.Codegen.inferred;
 
 // tag::container[]
 // A Crate is an interface, and a value is put into it with the constructor of CrateImpl.

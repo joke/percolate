@@ -4,12 +4,12 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.processor.test.FakeType
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.conversion.Premise
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

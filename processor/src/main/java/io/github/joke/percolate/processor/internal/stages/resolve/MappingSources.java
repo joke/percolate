@@ -3,7 +3,7 @@ package io.github.joke.percolate.processor.internal.stages.resolve;
 import io.github.joke.percolate.processor.internal.graph.Input;
 import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.spi.Subject;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;

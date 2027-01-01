@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.model.Bind
-import io.github.joke.percolate.spi.Reversal
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.directive.Reversal
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subject
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
@@ -78,7 +78,7 @@ class BindReversalSpec extends Specification {
 
     def 'an argument of an own declaration covers nothing more than its target'() {
         expect:
-        !binds.isOwn(directives(method, [binds: [bind("x.${io.github.joke.percolate.spi.Goal.ARGUMENT}", 'dto.y')]]), ['y'])
+        !binds.isOwn(directives(method, [binds: [bind("x.${io.github.joke.percolate.spi.conversion.Goal.ARGUMENT}", 'dto.y')]]), ['y'])
     }
 
     def 'the options of a line go with it'() {

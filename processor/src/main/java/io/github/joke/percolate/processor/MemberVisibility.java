@@ -10,7 +10,7 @@ import static java.util.Locale.ROOT;
  * The access modifier the generate stage puts on every strategy-requested class member, read from
  * {@code percolate.helpers.visibility} (design D3 of change {@code add-setter-assembly}). Each constant's
  * lower-case name is the option token it answers to. It is deliberately <b>not</b> the SPI's
- * {@link io.github.joke.percolate.spi.Visibility}, which names scope-input reachability and has nothing to do
+ * {@link io.github.joke.percolate.spi.directive.Visibility}, which names scope-input reachability and has nothing to do
  * with generated Java modifiers.
  */
 public enum MemberVisibility {

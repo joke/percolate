@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.processor.model.Signatures;
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import lombok.Value;
 
 // The answer of the search for one mapper method.

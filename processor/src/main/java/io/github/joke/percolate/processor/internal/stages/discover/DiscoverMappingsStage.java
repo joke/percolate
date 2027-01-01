@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.stages.Stage;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.UnmappedLevels;
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import jakarta.inject.Inject;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;

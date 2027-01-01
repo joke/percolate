@@ -7,9 +7,9 @@ import io.github.joke.percolate.processor.internal.graph.MethodInputs;
 import io.github.joke.percolate.processor.internal.stages.resolve.SourcePaths;
 import io.github.joke.percolate.processor.internal.stages.resolve.Suggestions;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.ResolvedMethod;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +22,7 @@ import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.internal.graph.Binding.NONE;
 import static io.github.joke.percolate.processor.internal.graph.GoalKey.Chain.NO_STEP;
-import static io.github.joke.percolate.spi.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CALL;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The calls of a named method that the search selects, asked before the search. It asks the strategies as the search

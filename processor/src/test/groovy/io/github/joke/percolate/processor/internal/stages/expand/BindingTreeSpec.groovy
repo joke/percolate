@@ -5,7 +5,7 @@ import io.github.joke.percolate.processor.model.Fill
 import io.github.joke.percolate.processor.model.MethodDirectives
 import io.github.joke.percolate.processor.model.NamedMethod
 import io.github.joke.percolate.processor.model.IgnoredPath
-import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.directive.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject

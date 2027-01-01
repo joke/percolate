@@ -1,9 +1,9 @@
 package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Premise;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -17,12 +17,12 @@ import lombok.With;
 import org.jetbrains.annotations.VisibleForTesting;
 import org.jspecify.annotations.Nullable;
 
-import static io.github.joke.percolate.spi.Goal.ARGUMENT;
-import static io.github.joke.percolate.spi.Premise.Kind.EACH;
-import static io.github.joke.percolate.spi.Premise.Kind.INPUT;
-import static io.github.joke.percolate.spi.Premise.Kind.NAMED;
-import static io.github.joke.percolate.spi.Premise.Kind.PRESENT;
 import static io.github.joke.percolate.spi.Weights.NOOP;
+import static io.github.joke.percolate.spi.conversion.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.EACH;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.INPUT;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.NAMED;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.PRESENT;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 

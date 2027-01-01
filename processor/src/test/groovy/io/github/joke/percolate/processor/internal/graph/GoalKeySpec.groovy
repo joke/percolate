@@ -1,10 +1,10 @@
 package io.github.joke.percolate.processor.internal.graph
 
-import io.github.joke.percolate.spi.DirectiveInput
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Modifiability
+import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.type.Modifiability
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 

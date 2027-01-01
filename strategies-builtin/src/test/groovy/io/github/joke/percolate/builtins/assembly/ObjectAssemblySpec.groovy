@@ -2,12 +2,12 @@ package io.github.joke.percolate.builtins.assembly
 
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.MemberRequest
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Property
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.MemberRequest
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.construction.Property
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.builtins.TestMembers
 import spock.lang.Specification

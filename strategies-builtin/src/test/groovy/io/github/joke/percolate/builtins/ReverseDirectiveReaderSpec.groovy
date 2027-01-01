@@ -1,6 +1,6 @@
 package io.github.joke.percolate.builtins
 
-import io.github.joke.percolate.spi.DirectiveSink
+import io.github.joke.percolate.spi.directive.DirectiveSink
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag

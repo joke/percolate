@@ -8,7 +8,7 @@ import io.github.joke.percolate.processor.internal.graph.Expr
 import io.github.joke.percolate.processor.internal.graph.PlanBuilder
 import io.github.joke.percolate.processor.test.FakeType
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

@@ -3,14 +3,14 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Codegen.Form.INFERRED;
-import static io.github.joke.percolate.spi.Rule.Kind.COPY;
-import static io.github.joke.percolate.spi.TypeUse.nonNull;
+import static io.github.joke.percolate.spi.code.Codegen.Form.INFERRED;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.COPY;
+import static io.github.joke.percolate.spi.type.TypeUse.nonNull;
 
 // Which type the compiler gives to a generated expression, and whether it is the declared one. What an expression is
 // comes from the form of its code.

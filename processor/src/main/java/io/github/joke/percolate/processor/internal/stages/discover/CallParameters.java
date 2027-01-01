@@ -4,8 +4,8 @@ import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.stages.RecordingNullabilityResolver;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
-import io.github.joke.percolate.spi.CallParameter;
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.method.CallParameter;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
@@ -14,7 +14,7 @@ import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Visibility.INHERITED;
+import static io.github.joke.percolate.spi.directive.Visibility.INHERITED;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 

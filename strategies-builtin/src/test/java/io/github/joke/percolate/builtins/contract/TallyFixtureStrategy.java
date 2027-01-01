@@ -2,17 +2,17 @@ package io.github.joke.percolate.builtins.contract;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
 import java.util.stream.Stream;
 
-import static io.github.joke.percolate.spi.Premise.each;
-import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.conversion.Premise.each;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.EACH;
 
 /** A rule with a body whose code is one expression: it tallies the texts of the elements of a list. */
 public final class TallyFixtureStrategy implements RuleStrategy {

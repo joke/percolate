@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import io.github.joke.percolate.processor.model.ScopeInputOverride
-import io.github.joke.percolate.spi.ResolvedMethod
-import io.github.joke.percolate.spi.Visibility
+import io.github.joke.percolate.spi.method.ResolvedMethod
+import io.github.joke.percolate.spi.directive.Visibility
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.VariableElement

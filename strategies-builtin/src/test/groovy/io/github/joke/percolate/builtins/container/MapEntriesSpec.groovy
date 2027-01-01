@@ -3,8 +3,8 @@ package io.github.joke.percolate.builtins.container
 import java.util.function.UnaryOperator
 import io.github.joke.percolate.lib.javapoet.ClassName
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.Body
-import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.code.Body
+import io.github.joke.percolate.spi.code.CodeContext
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

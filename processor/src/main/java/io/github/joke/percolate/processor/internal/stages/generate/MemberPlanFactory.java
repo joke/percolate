@@ -6,7 +6,7 @@ import io.github.joke.percolate.lib.javapoet.TypeName;
 import io.github.joke.percolate.processor.HelperStyle;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.internal.graph.Expr;
-import io.github.joke.percolate.spi.MemberRequest;
+import io.github.joke.percolate.spi.code.MemberRequest;
 import jakarta.inject.Inject;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;

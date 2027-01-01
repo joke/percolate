@@ -2,14 +2,14 @@ package io.github.joke.percolate.matrix;
 
 import io.github.joke.percolate.lib.javapoet.ClassName;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Sequence;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Sequence;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 import java.util.stream.Stream;
 
-import static io.github.joke.percolate.spi.Codegen.inferred;
+import static io.github.joke.percolate.spi.code.Codegen.inferred;
 
 /**
  * Test-only sequence of a third party: {@code m.Chest}, which is created with a diamond from a stream. It is inert for

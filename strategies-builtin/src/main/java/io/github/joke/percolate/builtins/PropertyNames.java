@@ -1,7 +1,7 @@
 package io.github.joke.percolate.builtins;
 
-import io.github.joke.percolate.spi.Member;
 import io.github.joke.percolate.spi.ResolveCtx;
+import io.github.joke.percolate.spi.type.Member;
 import java.util.Optional;
 import lombok.experimental.UtilityClass;
 import org.jetbrains.annotations.VisibleForTesting;

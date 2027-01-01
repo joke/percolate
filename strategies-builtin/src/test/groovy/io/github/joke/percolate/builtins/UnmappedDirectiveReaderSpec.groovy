@@ -2,10 +2,10 @@ package io.github.joke.percolate.builtins
 
 import com.google.testing.compile.Compiler
 import com.google.testing.compile.JavaFileObjects
-import io.github.joke.percolate.spi.DirectiveSink
-import io.github.joke.percolate.spi.LevelSink
-import io.github.joke.percolate.spi.UnmappedLevel
-import io.github.joke.percolate.spi.UnmappedSide
+import io.github.joke.percolate.spi.directive.DirectiveSink
+import io.github.joke.percolate.spi.directive.LevelSink
+import io.github.joke.percolate.spi.directive.UnmappedLevel
+import io.github.joke.percolate.spi.directive.UnmappedSide
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

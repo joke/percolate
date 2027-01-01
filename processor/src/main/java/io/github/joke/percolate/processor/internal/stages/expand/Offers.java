@@ -1,11 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.spi.Rule.Kind;
+import io.github.joke.percolate.spi.conversion.Rule.Kind;
 import java.util.List;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Rule.Kind.COPY;
-import static io.github.joke.percolate.spi.Rule.Kind.USE;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.COPY;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.USE;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Picks the offers of some kinds.

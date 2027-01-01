@@ -1,14 +1,14 @@
 package io.github.joke.percolate.builtins.roles;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ConversionAnswer;
-import io.github.joke.percolate.spi.ConversionStep;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
-import io.github.joke.percolate.spi.Goal;
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.Subjects;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.ConversionAnswer;
+import io.github.joke.percolate.spi.conversion.ConversionStep;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,7 +18,7 @@ import java.util.stream.Stream;
 import javax.lang.model.element.ExecutableElement;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.DirectiveInput.scalar;
+import static io.github.joke.percolate.spi.directive.DirectiveInput.scalar;
 import static java.lang.ThreadLocal.withInitial;
 
 /**

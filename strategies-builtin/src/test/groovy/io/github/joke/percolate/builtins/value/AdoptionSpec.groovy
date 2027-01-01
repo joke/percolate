@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.value
 
 import io.github.joke.percolate.lib.javapoet.ClassName
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Presence
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.container.Presence
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.builtins.container.OptionalContainer
 import io.github.joke.percolate.builtins.test.Rendering
 import spock.lang.Specification

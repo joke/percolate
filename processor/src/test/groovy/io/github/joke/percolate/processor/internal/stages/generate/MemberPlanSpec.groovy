@@ -8,7 +8,7 @@ import io.github.joke.percolate.processor.HelperStyle
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.UsedType
 import io.github.joke.percolate.processor.internal.graph.Expr
-import io.github.joke.percolate.spi.MemberRequest
+import io.github.joke.percolate.spi.code.MemberRequest
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

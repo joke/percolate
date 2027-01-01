@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.validate;
 
 import io.github.joke.percolate.processor.internal.graph.GoalNode;
 import io.github.joke.percolate.processor.internal.graph.Spot;
-import io.github.joke.percolate.spi.Refusal;
+import io.github.joke.percolate.spi.conversion.Refusal;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.Map;

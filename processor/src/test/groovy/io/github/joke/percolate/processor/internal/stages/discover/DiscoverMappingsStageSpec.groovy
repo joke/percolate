@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
 import javax.lang.model.type.TypeMirror
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.CallableDeclarations
 import io.github.joke.percolate.processor.model.Bind
@@ -13,11 +13,11 @@ import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Tag
 
-import static io.github.joke.percolate.spi.UnmappedLevel.ERROR
-import static io.github.joke.percolate.spi.UnmappedLevel.IGNORE
-import static io.github.joke.percolate.spi.UnmappedLevel.WARN
-import static io.github.joke.percolate.spi.UnmappedSide.SOURCE
-import static io.github.joke.percolate.spi.UnmappedSide.TARGET
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.ERROR
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.IGNORE
+import static io.github.joke.percolate.spi.directive.UnmappedLevel.WARN
+import static io.github.joke.percolate.spi.directive.UnmappedSide.SOURCE
+import static io.github.joke.percolate.spi.directive.UnmappedSide.TARGET
 
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.TypeElement

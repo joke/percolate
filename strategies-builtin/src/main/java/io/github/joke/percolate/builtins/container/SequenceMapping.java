@@ -2,29 +2,29 @@ package io.github.joke.percolate.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Answer;
-import io.github.joke.percolate.spi.Body;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Place;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.Sequence;
+import io.github.joke.percolate.spi.code.Body;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.ContainerView;
+import io.github.joke.percolate.spi.container.Sequence;
+import io.github.joke.percolate.spi.conversion.Answer;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Place;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
 import java.util.Optional;
 import java.util.stream.Stream;
 import lombok.NoArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Premise.each;
-import static io.github.joke.percolate.spi.Premise.source;
-import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.conversion.Premise.each;
+import static io.github.joke.percolate.spi.conversion.Premise.source;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.EACH;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
 
 // Maps each element of a source sequence into the target sequence: the source is opened, each element is converted, and
 // the result is closed into the target. The target can read the source itself instead. Both sequences are data for this

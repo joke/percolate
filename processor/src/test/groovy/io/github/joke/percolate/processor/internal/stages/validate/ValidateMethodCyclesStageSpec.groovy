@@ -35,7 +35,7 @@ class ValidateMethodCyclesStageSpec extends Specification {
 
     def calling(final ExecutableElement caller, final ExecutableElement callee, final Map values = [:]) {
         def root = node(caller: values.containsKey('caller') ? values.caller : resolved(caller))
-        root.settle(land(root, rule('call').calling(call(callee, values.receiver ?: io.github.joke.percolate.spi.ThisReceiver.INSTANCE))))
+        root.settle(land(root, rule('call').calling(call(callee, values.receiver ?: io.github.joke.percolate.spi.method.ThisReceiver.INSTANCE))))
         plan(caller, root)
     }
 

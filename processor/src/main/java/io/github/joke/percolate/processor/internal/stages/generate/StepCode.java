@@ -2,10 +2,10 @@ package io.github.joke.percolate.processor.internal.stages.generate;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.processor.internal.graph.Expr;
-import io.github.joke.percolate.spi.Body;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.MemberRequest;
-import io.github.joke.percolate.spi.Premise;
+import io.github.joke.percolate.spi.code.Body;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.code.MemberRequest;
+import io.github.joke.percolate.spi.conversion.Premise;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

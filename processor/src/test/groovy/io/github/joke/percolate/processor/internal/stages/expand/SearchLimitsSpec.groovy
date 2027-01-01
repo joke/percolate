@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
 import io.github.joke.percolate.processor.Diagnostic
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.conversion.Premise
 import io.github.joke.percolate.spi.Subjects
 import javax.lang.model.util.Types
 import spock.lang.Specification

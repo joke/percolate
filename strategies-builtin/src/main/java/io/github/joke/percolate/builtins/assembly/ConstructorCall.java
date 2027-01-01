@@ -1,14 +1,14 @@
 package io.github.joke.percolate.builtins.assembly;
 
 import com.google.auto.service.AutoService;
-import io.github.joke.percolate.spi.Construction;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.Property;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Shape;
 import io.github.joke.percolate.spi.Subjects;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.construction.Construction;
+import io.github.joke.percolate.spi.construction.Property;
+import io.github.joke.percolate.spi.construction.Shape;
+import io.github.joke.percolate.spi.type.Member;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -19,9 +19,9 @@ import javax.lang.model.element.TypeElement;
 import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Property.required;
-import static io.github.joke.percolate.spi.Shape.CONSTRUCTOR;
-import static io.github.joke.percolate.spi.Shape.refused;
+import static io.github.joke.percolate.spi.construction.Property.required;
+import static io.github.joke.percolate.spi.construction.Shape.CONSTRUCTOR;
+import static io.github.joke.percolate.spi.construction.Shape.refused;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;

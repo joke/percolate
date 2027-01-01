@@ -1,12 +1,12 @@
 package io.github.joke.percolate.processor.internal.stages.expand
 
-import io.github.joke.percolate.spi.Member
-import io.github.joke.percolate.spi.Modifiability
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.spi.CallableMethods
-import io.github.joke.percolate.spi.Container
-import io.github.joke.percolate.spi.TextForm
+import io.github.joke.percolate.spi.type.Member
+import io.github.joke.percolate.spi.type.Modifiability
+import io.github.joke.percolate.spi.type.Nullability
+import io.github.joke.percolate.spi.type.TypeUse
+import io.github.joke.percolate.spi.method.CallableMethods
+import io.github.joke.percolate.spi.container.Container
+import io.github.joke.percolate.spi.conversion.TextForm
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import spock.lang.Specification
 import spock.lang.Subject

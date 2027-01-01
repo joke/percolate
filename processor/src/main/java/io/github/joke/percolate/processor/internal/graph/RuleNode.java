@@ -2,8 +2,8 @@ package io.github.joke.percolate.processor.internal.graph;
 
 import io.github.joke.percolate.processor.model.Origin;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Rule;
 import io.github.joke.percolate.spi.Subject;
+import io.github.joke.percolate.spi.conversion.Rule;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;

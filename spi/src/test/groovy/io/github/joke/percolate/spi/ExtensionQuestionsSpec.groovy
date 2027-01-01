@@ -1,5 +1,7 @@
 package io.github.joke.percolate.spi
 
+import io.github.joke.percolate.spi.container.Container
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 

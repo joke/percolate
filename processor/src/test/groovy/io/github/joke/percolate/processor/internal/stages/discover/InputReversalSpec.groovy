@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Reversal
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.directive.Reversal
+import io.github.joke.percolate.spi.method.ResolvedMethod
 import io.github.joke.percolate.spi.Subject
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name

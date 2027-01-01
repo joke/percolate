@@ -1,10 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
 import io.github.joke.percolate.processor.internal.stages.expand.MemberAccess;
-import io.github.joke.percolate.spi.Construction;
-import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.construction.Construction;
+import io.github.joke.percolate.spi.container.ContainerView;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
@@ -12,7 +12,7 @@ import javax.lang.model.element.TypeElement;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.joining;
 import static javax.lang.model.element.ElementKind.CLASS;

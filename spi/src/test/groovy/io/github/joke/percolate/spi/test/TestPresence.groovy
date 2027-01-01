@@ -1,9 +1,9 @@
 package io.github.joke.percolate.spi.test
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.container.Presence
 
 /** A presence container that states only what it must, so that each default of {@link Presence} stays in effect. */
 class TestPresence implements Presence {

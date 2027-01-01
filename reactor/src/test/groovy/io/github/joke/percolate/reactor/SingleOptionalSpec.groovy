@@ -1,12 +1,12 @@
 package io.github.joke.percolate.reactor
 
 import io.github.joke.percolate.reactor.test.Goals
-import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.container.ContainerView
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.container.Presence
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.reactor.test.Rendering
 import spock.lang.Specification

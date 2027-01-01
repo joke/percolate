@@ -1,13 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
-import io.github.joke.percolate.spi.ContainerView;
-import io.github.joke.percolate.spi.Presence;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.container.ContainerView;
+import io.github.joke.percolate.spi.container.Presence;
+import io.github.joke.percolate.spi.type.TypeUse;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
 
 // What the structure rule asks about a type: its containers, its supertypes, and if it can be absent.
 @RequiredArgsConstructor

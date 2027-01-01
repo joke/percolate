@@ -1,13 +1,13 @@
 package io.github.joke.percolate.docs.extending;
 
-import io.github.joke.percolate.spi.Conversion;
-import io.github.joke.percolate.spi.ConversionAnswer;
-import io.github.joke.percolate.spi.ConversionStep;
-import io.github.joke.percolate.spi.DirectiveInput;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Refusal;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Conversion;
+import io.github.joke.percolate.spi.conversion.ConversionAnswer;
+import io.github.joke.percolate.spi.conversion.ConversionStep;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Refusal;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Set;
 import java.util.stream.Stream;
 

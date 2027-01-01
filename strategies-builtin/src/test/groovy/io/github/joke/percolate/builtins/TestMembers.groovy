@@ -1,8 +1,8 @@
 package io.github.joke.percolate.builtins
 
 import io.github.joke.percolate.lib.javapoet.ClassName
-import io.github.joke.percolate.spi.Member
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.Member
+import io.github.joke.percolate.spi.type.TypeUse
 
 import javax.lang.model.element.Element
 import javax.lang.model.element.Modifier

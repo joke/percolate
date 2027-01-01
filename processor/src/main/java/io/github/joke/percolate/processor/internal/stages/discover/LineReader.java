@@ -7,7 +7,7 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Goal.ARGUMENT;
+import static io.github.joke.percolate.spi.conversion.Goal.ARGUMENT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The bindings of a method as lines. A default binds its target without a source, and its argument with it.

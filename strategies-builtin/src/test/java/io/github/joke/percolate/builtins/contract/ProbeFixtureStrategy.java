@@ -1,22 +1,22 @@
 package io.github.joke.percolate.builtins.contract;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Goal;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.RuleStrategy;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.conversion.Goal;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.conversion.RuleStrategy;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.lib.javapoet.ClassName.bestGuess;
-import static io.github.joke.percolate.spi.Codegen.statements;
-import static io.github.joke.percolate.spi.Premise.each;
-import static io.github.joke.percolate.spi.Rule.Kind.EACH;
 import static io.github.joke.percolate.spi.Weights.STEP;
+import static io.github.joke.percolate.spi.code.Codegen.statements;
+import static io.github.joke.percolate.spi.conversion.Premise.each;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.EACH;
 
 /**
  * Three rules with a body. {@code Sift} gives statements, so it is a helper method where an expression is necessary.

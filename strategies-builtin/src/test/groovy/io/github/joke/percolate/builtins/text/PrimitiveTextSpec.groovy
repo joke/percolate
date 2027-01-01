@@ -1,6 +1,6 @@
 package io.github.joke.percolate.builtins.text
 
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.builtins.test.Rendering
 import spock.lang.Specification

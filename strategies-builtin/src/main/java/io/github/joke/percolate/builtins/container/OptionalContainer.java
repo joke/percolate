@@ -2,10 +2,10 @@ package io.github.joke.percolate.builtins.container;
 
 import com.google.auto.service.AutoService;
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.CodeContext;
-import io.github.joke.percolate.spi.Codegen;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Presence;
+import io.github.joke.percolate.spi.code.CodeContext;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.Presence;
 import java.util.Optional;
 import lombok.NoArgsConstructor;
 

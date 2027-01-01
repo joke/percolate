@@ -1,8 +1,8 @@
 package io.github.joke.percolate.builtins.failing;
 
 import io.github.joke.percolate.spi.CompilerOption;
-import io.github.joke.percolate.spi.DirectiveReader;
-import io.github.joke.percolate.spi.DirectiveSink;
+import io.github.joke.percolate.spi.directive.DirectiveReader;
+import io.github.joke.percolate.spi.directive.DirectiveSink;
 import java.util.stream.Stream;
 import javax.lang.model.element.ExecutableElement;
 

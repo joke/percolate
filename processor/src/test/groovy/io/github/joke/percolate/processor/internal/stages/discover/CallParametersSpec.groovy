@@ -4,10 +4,10 @@ import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.CallableDeclarations
 import io.github.joke.percolate.processor.model.ScopeInputOverride
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
-import io.github.joke.percolate.spi.CallParameter
-import io.github.joke.percolate.spi.ResolvedMethod
-import io.github.joke.percolate.spi.TypeUse
-import io.github.joke.percolate.spi.Visibility
+import io.github.joke.percolate.spi.method.CallParameter
+import io.github.joke.percolate.spi.method.ResolvedMethod
+import io.github.joke.percolate.spi.type.TypeUse
+import io.github.joke.percolate.spi.directive.Visibility
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

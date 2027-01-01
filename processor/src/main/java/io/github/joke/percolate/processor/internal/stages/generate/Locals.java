@@ -15,9 +15,9 @@ import javax.lang.model.type.DeclaredType;
 import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Codegen.Form.STATEMENTS;
-import static io.github.joke.percolate.spi.Premise.Kind.TEXT;
-import static io.github.joke.percolate.spi.Rule.Kind.BRANCH;
+import static io.github.joke.percolate.spi.code.Codegen.Form.STATEMENTS;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.TEXT;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.BRANCH;
 import static java.lang.Character.toLowerCase;
 
 // The variables of one method body. A value that a step makes gets a local variable if it is an argument of a step with

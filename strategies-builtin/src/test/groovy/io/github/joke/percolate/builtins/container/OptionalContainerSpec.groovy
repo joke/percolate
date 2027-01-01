@@ -2,8 +2,8 @@ package io.github.joke.percolate.builtins.container
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
 import io.github.joke.percolate.builtins.test.Rendering
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.code.CodeContext
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

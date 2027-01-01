@@ -1,20 +1,20 @@
 package io.github.joke.percolate.builtins.assembly
 
-import io.github.joke.percolate.spi.Property
+import io.github.joke.percolate.spi.construction.Property
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.builtins.TestMembers
 import spock.lang.Specification
 import spock.lang.Tag
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.Shape
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.construction.Shape
 import io.github.joke.percolate.spi.Weights
 import javax.lang.model.element.Element
 import javax.lang.model.element.Modifier

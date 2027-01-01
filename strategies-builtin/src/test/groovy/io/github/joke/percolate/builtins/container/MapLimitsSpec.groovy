@@ -1,9 +1,9 @@
 package io.github.joke.percolate.builtins.container
 
-import io.github.joke.percolate.spi.Place
+import io.github.joke.percolate.spi.conversion.Place
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -137,7 +137,7 @@ class MapLimitsSpec extends Specification {
 
     def 'the rule gets each warning'() {
         MapLimits subject = Spy()
-        def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.Codegen)
+        def rule = Rule.of(Rule.Kind.USE, 'x', 1, { null } as io.github.joke.percolate.spi.code.Codegen)
         def key = TypeUse.nonNull(keyMirror)
         def value = TypeUse.nonNull(valueMirror)
         def first = { Place place -> 'first' } as java.util.function.Function

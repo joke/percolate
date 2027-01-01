@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.validate
 
-import io.github.joke.percolate.spi.Goal
+import io.github.joke.percolate.spi.conversion.Goal
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.Bind
 import io.github.joke.percolate.processor.model.MethodDirectives

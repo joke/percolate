@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.graph
 
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Premise
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.conversion.Premise
 import spock.lang.Specification
 import spock.lang.Tag
 

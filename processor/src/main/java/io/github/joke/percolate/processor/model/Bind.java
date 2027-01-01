@@ -4,7 +4,8 @@ import io.github.joke.percolate.spi.Subject;
 import java.util.List;
 import lombok.Value;
 
-// One io.github.joke.percolate.spi.DirectiveSink.bind call recorded by a reader (design D7 of change decouple-
+// One io.github.joke.percolate.spi.directive.DirectiveSink.bind call recorded by a reader (design D7 of change
+// decouple-
 // engine-from-strategy-semantics): a target binding, optionally pinned to a source path (empty for none),
 // carrying the Subject the reader captured for it — the position a duplicate-target diagnostic underlines.
 @Value

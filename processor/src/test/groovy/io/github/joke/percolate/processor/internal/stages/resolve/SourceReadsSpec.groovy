@@ -1,15 +1,15 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock
-import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.Accessor
-import io.github.joke.percolate.spi.CodeContext
-import io.github.joke.percolate.spi.Codegen
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.Presence
-import io.github.joke.percolate.spi.Read
+import io.github.joke.percolate.spi.container.ContainerView
+import io.github.joke.percolate.spi.accessor.Accessor
+import io.github.joke.percolate.spi.code.CodeContext
+import io.github.joke.percolate.spi.code.Codegen
+import io.github.joke.percolate.spi.type.Nullability
+import io.github.joke.percolate.spi.container.Presence
+import io.github.joke.percolate.spi.accessor.Read
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Sequence
+import io.github.joke.percolate.spi.container.Sequence
 import spock.lang.Specification
 import spock.lang.Tag
 

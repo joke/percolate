@@ -1,13 +1,13 @@
 package io.github.joke.percolate.reactorblocking
 
-import io.github.joke.percolate.spi.ContainerView
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Premise
-import io.github.joke.percolate.spi.Presence
+import io.github.joke.percolate.spi.container.ContainerView
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.conversion.Premise
+import io.github.joke.percolate.spi.container.Presence
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Rule
-import io.github.joke.percolate.spi.Sequence
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.conversion.Rule
+import io.github.joke.percolate.spi.container.Sequence
+import io.github.joke.percolate.spi.type.TypeUse
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.reactorblocking.test.Rendering
 import spock.lang.Specification

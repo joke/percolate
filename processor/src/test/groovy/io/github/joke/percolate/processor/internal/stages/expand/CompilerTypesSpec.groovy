@@ -2,9 +2,9 @@ package io.github.joke.percolate.processor.internal.stages.expand
 
 import javax.lang.model.type.TypeKind
 import io.github.joke.percolate.processor.nullability.Supertypes
-import io.github.joke.percolate.spi.Modifiability
-import io.github.joke.percolate.spi.Nullability
-import io.github.joke.percolate.spi.TypeUse
+import io.github.joke.percolate.spi.type.Modifiability
+import io.github.joke.percolate.spi.type.Nullability
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag

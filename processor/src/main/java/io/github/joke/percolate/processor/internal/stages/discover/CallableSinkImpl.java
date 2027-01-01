@@ -2,8 +2,8 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.model.CallableDeclarations;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
-import io.github.joke.percolate.spi.CallableSink;
-import io.github.joke.percolate.spi.Visibility;
+import io.github.joke.percolate.spi.directive.CallableSink;
+import io.github.joke.percolate.spi.directive.Visibility;
 import java.util.ArrayList;
 import java.util.List;
 import javax.lang.model.element.VariableElement;

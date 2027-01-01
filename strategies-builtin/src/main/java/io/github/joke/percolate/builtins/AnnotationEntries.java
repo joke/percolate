@@ -18,7 +18,8 @@ import org.jspecify.annotations.Nullable;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
-// The one thin javax.lang.model helper shared by every built-in io.github.joke.percolate.spi.DirectiveReader (design
+// The one thin javax.lang.model helper shared by every built-in io.github.joke.percolate.spi.directive.DirectiveReader
+// (design
 // D4/D7 of change decouple-engine-from-strategy-semantics): finds every mirror of a mapping annotation among the own
 // annotations of a method or a type — classified by qualified name (every built-in mapping annotation is a top-level
 // type, so this needs no Elements.getBinaryName compiler service) — unwrapping its @Repeatable container generically,

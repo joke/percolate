@@ -1,6 +1,6 @@
 package io.github.joke.percolate.builtins.temporal
 
-import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.directive.DirectiveInput
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
 import io.github.joke.percolate.builtins.test.Goals

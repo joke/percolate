@@ -1,7 +1,7 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
 import com.groupcdg.pitest.annotations.CoverageIgnore;
-import io.github.joke.percolate.spi.ResolvedMethod;
+import io.github.joke.percolate.spi.method.ResolvedMethod;
 import jakarta.inject.Inject;
 import java.util.List;
 import javax.lang.model.element.ExecutableElement;

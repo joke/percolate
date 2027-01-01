@@ -1,6 +1,6 @@
 package io.github.joke.percolate.processor.test
 
-import io.github.joke.percolate.spi.ResolvedMethod
+import io.github.joke.percolate.spi.method.ResolvedMethod
 
 import javax.lang.model.element.AnnotationMirror
 import javax.lang.model.element.AnnotationValue

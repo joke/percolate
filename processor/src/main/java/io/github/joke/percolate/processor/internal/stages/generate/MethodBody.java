@@ -4,7 +4,7 @@ import io.github.joke.percolate.lib.javapoet.CodeBlock;
 import io.github.joke.percolate.processor.internal.graph.Expr;
 import io.github.joke.percolate.processor.internal.graph.Expr.Step;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -15,8 +15,8 @@ import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Codegen.Form.STATEMENTS;
-import static io.github.joke.percolate.spi.Rule.Kind.WRAP;
+import static io.github.joke.percolate.spi.code.Codegen.Form.STATEMENTS;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.WRAP;
 
 // Renders the values of one method. Each body, of the method or of a lambda, is a list of local variables and one
 // result; a chain with one input stays inline, so a fluent pipeline is one expression. The code of a step asks for what

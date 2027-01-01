@@ -4,7 +4,7 @@ import io.github.joke.percolate.processor.Diagnostic
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.internal.graph.Spot
 import io.github.joke.percolate.processor.internal.stages.ExtensionGuard
-import io.github.joke.percolate.spi.DirectiveInput
+import io.github.joke.percolate.spi.directive.DirectiveInput
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
 import spock.lang.Subject

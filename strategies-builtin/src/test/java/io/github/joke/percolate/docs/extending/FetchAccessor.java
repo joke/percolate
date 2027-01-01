@@ -1,11 +1,11 @@
 package io.github.joke.percolate.docs.extending;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.Accessor;
-import io.github.joke.percolate.spi.Member;
-import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.accessor.Accessor;
+import io.github.joke.percolate.spi.accessor.Read;
+import io.github.joke.percolate.spi.type.Member;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.stream.Stream;
 
 import static io.github.joke.percolate.spi.Weights.STEP_METHOD;

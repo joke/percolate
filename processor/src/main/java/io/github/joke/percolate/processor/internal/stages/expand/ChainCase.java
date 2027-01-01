@@ -1,17 +1,17 @@
 package io.github.joke.percolate.processor.internal.stages.expand;
 
 import io.github.joke.percolate.processor.internal.graph.GoalKey;
-import io.github.joke.percolate.spi.Premise;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.Rule;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.conversion.Premise;
+import io.github.joke.percolate.spi.conversion.Rule;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Premise.Kind.FROM;
-import static io.github.joke.percolate.spi.Rule.Kind.CALL;
-import static io.github.joke.percolate.spi.Rule.Kind.CONVERT;
+import static io.github.joke.percolate.spi.conversion.Premise.Kind.FROM;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CALL;
+import static io.github.joke.percolate.spi.conversion.Rule.Kind.CONVERT;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Case 9: two plain values. A generated method is no step of a chain, a step needs no container, and a built-in

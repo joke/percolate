@@ -2,7 +2,7 @@ package io.github.joke.percolate.processor.internal.stages.discover;
 
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.ScopeInputOverride;
-import io.github.joke.percolate.spi.Visibility;
+import io.github.joke.percolate.spi.directive.Visibility;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Set;

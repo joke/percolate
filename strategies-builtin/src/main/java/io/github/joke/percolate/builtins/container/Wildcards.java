@@ -1,7 +1,7 @@
 package io.github.joke.percolate.builtins.container;
 
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.type.TypeUse;
 import javax.lang.model.type.WildcardType;
 import org.jetbrains.annotations.VisibleForTesting;
 

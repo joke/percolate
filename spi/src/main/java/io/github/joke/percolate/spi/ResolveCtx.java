@@ -1,5 +1,8 @@
 package io.github.joke.percolate.spi;
 
+import io.github.joke.percolate.spi.method.CallableMethods;
+import io.github.joke.percolate.spi.type.MemberQuestions;
+import io.github.joke.percolate.spi.type.TypeUse;
 import java.util.Optional;
 
 /**

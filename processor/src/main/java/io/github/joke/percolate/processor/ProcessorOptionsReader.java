@@ -1,8 +1,8 @@
 package io.github.joke.percolate.processor;
 
 import io.github.joke.percolate.processor.model.UnmappedLevels;
-import io.github.joke.percolate.spi.Nullability;
-import io.github.joke.percolate.spi.UnmappedLevel;
+import io.github.joke.percolate.spi.directive.UnmappedLevel;
+import io.github.joke.percolate.spi.type.Nullability;
 import jakarta.inject.Inject;
 import java.util.Map;
 import java.util.Set;
@@ -27,8 +27,8 @@ import static io.github.joke.percolate.processor.ProcessorOptions.PARAMETERS_FIN
 import static io.github.joke.percolate.processor.ProcessorOptions.UNMAPPED_SOURCE;
 import static io.github.joke.percolate.processor.ProcessorOptions.UNMAPPED_TARGET;
 import static io.github.joke.percolate.processor.model.UnmappedLevels.DEFAULTS;
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.type.Nullability.NULLABLE;
 import static java.util.Arrays.stream;
 import static java.util.Locale.ROOT;
 import static java.util.Objects.requireNonNullElse;

@@ -6,7 +6,7 @@ import io.github.joke.percolate.processor.model.Fill;
 import io.github.joke.percolate.processor.model.IgnoredPath;
 import io.github.joke.percolate.processor.model.MethodDirectives;
 import io.github.joke.percolate.processor.model.NamedMethod;
-import io.github.joke.percolate.spi.DirectiveInput;
+import io.github.joke.percolate.spi.directive.DirectiveInput;
 import jakarta.inject.Inject;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;

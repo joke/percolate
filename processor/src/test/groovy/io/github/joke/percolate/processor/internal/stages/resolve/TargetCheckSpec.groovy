@@ -1,11 +1,11 @@
 package io.github.joke.percolate.processor.internal.stages.resolve
 
-import io.github.joke.percolate.spi.UnmappedLevel
+import io.github.joke.percolate.spi.directive.UnmappedLevel
 import io.github.joke.percolate.processor.model.Fill
-import io.github.joke.percolate.spi.Goal
-import io.github.joke.percolate.spi.Property
+import io.github.joke.percolate.spi.conversion.Goal
+import io.github.joke.percolate.spi.construction.Property
 import io.github.joke.percolate.spi.ResolveCtx
-import io.github.joke.percolate.spi.Shape
+import io.github.joke.percolate.spi.construction.Shape
 import io.github.joke.percolate.spi.Subject
 import spock.lang.Specification
 import spock.lang.Tag

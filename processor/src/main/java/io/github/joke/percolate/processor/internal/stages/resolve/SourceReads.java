@@ -1,13 +1,13 @@
 package io.github.joke.percolate.processor.internal.stages.resolve;
 
-import io.github.joke.percolate.spi.Accessor;
-import io.github.joke.percolate.spi.Codegen;
-import io.github.joke.percolate.spi.ContainerView;
 import io.github.joke.percolate.spi.Extension;
-import io.github.joke.percolate.spi.Presence;
-import io.github.joke.percolate.spi.Read;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.TypeUse;
+import io.github.joke.percolate.spi.accessor.Accessor;
+import io.github.joke.percolate.spi.accessor.Read;
+import io.github.joke.percolate.spi.code.Codegen;
+import io.github.joke.percolate.spi.container.ContainerView;
+import io.github.joke.percolate.spi.container.Presence;
+import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
@@ -16,8 +16,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.Nullability.NON_NULL;
-import static io.github.joke.percolate.spi.Nullability.NULLABLE;
+import static io.github.joke.percolate.spi.type.Nullability.NON_NULL;
+import static io.github.joke.percolate.spi.type.Nullability.NULLABLE;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // What a segment of a source path gives. A path continues after a value that can be absent: an Optional is read as its
