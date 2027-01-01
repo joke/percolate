@@ -2,8 +2,6 @@ package io.github.joke.percolate.spi;
 
 import io.github.joke.percolate.spi.container.Container;
 import io.github.joke.percolate.spi.container.ContainerView;
-import io.github.joke.percolate.spi.container.Presence;
-import io.github.joke.percolate.spi.container.Sequence;
 import io.github.joke.percolate.spi.conversion.TextForm;
 import io.github.joke.percolate.spi.type.TypeQuestions;
 import io.github.joke.percolate.spi.type.TypeUse;
@@ -15,7 +13,7 @@ import static io.github.joke.percolate.spi.container.Container.ARRAY;
 /** The questions about the extensions on the processor path. */
 public interface ExtensionQuestions extends TypeQuestions {
 
-    /** Each {@link Sequence} and {@link Presence} on the processor path. */
+    /** Each {@code Sequence} and {@code Presence} on the processor path. */
     List<Container> containers();
 
     /**

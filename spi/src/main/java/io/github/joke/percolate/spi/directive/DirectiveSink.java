@@ -1,32 +1,30 @@
 package io.github.joke.percolate.spi.directive;
 
 import io.github.joke.percolate.spi.Subject;
-import io.github.joke.percolate.spi.conversion.Goal;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * What a {@link DirectiveReader} declares about one mapper method (design D7 of change
- * {@code decouple-engine-from-strategy-semantics}): exactly ten entry points, each a neutral structural fact the
- * engine assembles without ever learning the annotation vocabulary behind it.
+ * What a {@link DirectiveReader} declares about one mapper method. Each method of this interface states one fact about
+ * the structure of the mapping, and percolate does not know the annotation that the fact comes from.
  *
  * <p>{@link #bind} declares a target binding, optionally pinned to a source path; {@link #bindAll} declares that each
  * open property of a target gets the property of a source that has the same name, optionally with a second object below
- * that source; {@link #input} attaches an author-declared configuration value to a binding, keyed by a name the core
- * does not interpret; {@link #ignoreTarget} leaves a property to the default of its class; {@link #ignoreSource} leaves
- * out a property or a parameter of the source; {@link #using} names the method that gives the value of a target;
- * {@link #branch} declares a mapping of its own for a subtype of the source of the return value; {@link #unmapped} sets
- * how unmapped properties of the method are reported; {@link #reverse} declares that the method is the reverse of a
- * different one; {@link #reject} states that what the author wrote is malformed on the reader's own terms.
+ * that source; {@link #input} attaches an author-declared configuration value to a binding, keyed by a name that
+ * percolate does not interpret; {@link #ignoreTarget} leaves a property to the default of its class;
+ * {@link #ignoreSource} leaves out a property or a parameter of the source; {@link #using} names the method that gives
+ * the value of a target; {@link #branch} declares a mapping of its own for a subtype of the source of the return value;
+ * {@link #unmapped} sets how unmapped properties of the method are reported; {@link #reverse} declares that the method
+ * is the reverse of a different one; {@link #reject} states that what the author wrote is malformed on the reader's own
+ * terms.
  *
  * <p>A rejection is <b>unconditional</b>: the declaration itself is wrong, so it is reported whether or not anything
  * asks for that path.
  *
- * <p>The set of declared children at a target level is <b>derived</b> from the bound target paths, never declared
- * separately, so it cannot disagree with the bindings.
+ * <p>A reader does not declare the children of a target: percolate takes them from the bound target paths.
  *
  * <p>If only one kind of operation may read the declared source, a reader binds the target without a source and binds the
- * source to its child {@link Goal#ARGUMENT}. No other route to the target then has a source.
+ * source to its child {@code Goal.ARGUMENT}. No other route to the target then has a source.
  */
 public interface DirectiveSink extends LevelSink {
 
@@ -56,8 +54,8 @@ public interface DirectiveSink extends LevelSink {
 
     /**
      * Declares a branch of the return value: a source value of one subtype has a mapping of its own. {@code input}
-     * names what the strategy of the reader needs. The core keeps the branches in the order of their declaration, apart
-     * from the options, and does not interpret them.
+     * names what the strategy of the reader needs. Percolate keeps the branches in the order of their declaration,
+     * apart from the options, and does not interpret them.
      */
     void branch(DirectiveInput input);
 
@@ -72,7 +70,7 @@ public interface DirectiveSink extends LevelSink {
 
     /**
      * Declares that the method is the reverse of the method {@code method} of the mapper, or without a name of the one
-     * method whose types are the opposite ones. The core selects that method and derives the declarations from what the
+     * method whose types are the opposite ones. Percolate selects that method and derives the declarations from what the
      * readers declare about it, so a reader does not see it.
      */
     void reverse(Optional<String> method, Subject subject);

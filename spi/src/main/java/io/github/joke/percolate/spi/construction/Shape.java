@@ -1,6 +1,5 @@
 package io.github.joke.percolate.spi.construction;
 
-import io.github.joke.percolate.spi.conversion.Premise;
 import io.github.joke.percolate.spi.conversion.Rule;
 import java.util.List;
 import java.util.Optional;
@@ -42,7 +41,7 @@ public class Shape {
     List<Property> properties;
 
     /**
-     * The step that builds the type from some of the properties. It has one {@link Premise#member member} premise for
+     * The step that builds the type from some of the properties. It has one {@code Premise.member} premise for
      * each property that it gets. These are of {@link #properties}, each with one of its types, and they contain each
      * required one.
      */

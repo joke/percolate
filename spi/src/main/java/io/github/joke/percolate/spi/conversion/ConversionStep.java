@@ -1,6 +1,5 @@
 package io.github.joke.percolate.spi.conversion;
 
-import io.github.joke.percolate.spi.Weights;
 import io.github.joke.percolate.spi.code.Codegen;
 import io.github.joke.percolate.spi.code.MemberRequest;
 import io.github.joke.percolate.spi.directive.DirectiveInput;
@@ -22,7 +21,7 @@ import static lombok.AccessLevel.PRIVATE;
 
 /**
  * One step from at most one value to the target of a goal. A factory says which input the step has, and each factory
- * makes it non-null. The weight is {@link Weights#STEP} until {@link #weighing} states a different one.
+ * makes it non-null. The weight is {@code Weights.STEP} until {@link #weighing} states a different one.
  *
  * <p>The label is the name of the step in an error. {@code percolate} renders it, and does not read it.
  */
@@ -49,7 +48,7 @@ public class ConversionStep extends ConversionAnswer {
         return new ConversionStep(Rule.of(CONVERT, label, STEP, code));
     }
 
-    /** This step with a different weight, see {@link Weights}. */
+    /** This step with a different weight, see {@code Weights}. */
     public ConversionStep weighing(final int weight) {
         return new ConversionStep(rule.withWeight(weight));
     }

@@ -1,6 +1,5 @@
 package io.github.joke.percolate.spi.type;
 
-import io.github.joke.percolate.spi.ResolveCtx;
 import java.util.List;
 import java.util.Set;
 import javax.lang.model.element.Element;
@@ -14,8 +13,8 @@ import static javax.lang.model.element.Modifier.STATIC;
 
 /**
  * A constructor, method, field or enum constant of a type, as a member of one use of that type: the type variables are
- * replaced by the type arguments of the use, with their nullness. {@link ResolveCtx#members} gives it. A strategy
- * never reads a type of a member from the compiler, so it cannot forget the replacement.
+ * replaced by the type arguments of the use, with their nullness. {@code ResolveCtx.members} gives it. Never read a
+ * type of a member from the compiler: only this value has the replacement.
  */
 @Value
 public class Member {

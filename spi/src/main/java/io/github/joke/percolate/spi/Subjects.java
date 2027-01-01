@@ -7,10 +7,9 @@ import lombok.Value;
 import org.jspecify.annotations.Nullable;
 
 /**
- * The sole constructor and resolver of {@link Subject} (design D14 of change
- * {@code decouple-engine-from-strategy-semantics}): a reader calls {@link #of} while parsing an annotation member to
- * capture where a future diagnostic about that member should point; the framework's own emitter is the sole caller
- * of {@link #resolve}. Neither a strategy nor a reader ever inspects what a {@link Subject} holds.
+ * The only maker of a {@link Subject}: a reader calls {@link #of} while it reads an annotation member, to capture where a
+ * later error about that member points. Percolate calls {@link #resolve} to place the error. Neither a strategy nor a
+ * reader looks into a {@link Subject}.
  */
 public final class Subjects {
 

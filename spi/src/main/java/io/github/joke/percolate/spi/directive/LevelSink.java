@@ -13,8 +13,8 @@ public interface LevelSink {
 
     /**
      * Rejects what the author wrote, with {@code message} reported verbatim at {@code subject} as a permanent error.
-     * The core neither interprets nor rewords it, so the reader — not the core — owns the vocabulary of its own
-     * annotation's rules.
+     * Percolate neither interprets nor rewords it, so the reader owns the words for the rules of its own
+     * annotation.
      */
     void reject(Subject subject, String message);
 }

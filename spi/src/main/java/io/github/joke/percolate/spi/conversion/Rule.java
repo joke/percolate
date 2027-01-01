@@ -71,7 +71,7 @@ public class Rule extends Answer {
     List<MemberRequest> memberRequests;
 
     /**
-     * The type of the value that the step gives, if it can differ from the target of the goal. The engine refuses the
+     * The type of the value that the step gives, if it can differ from the target of the goal. Percolate refuses the
      * step if this value does not fit the target.
      */
     Optional<TypeUse> result;

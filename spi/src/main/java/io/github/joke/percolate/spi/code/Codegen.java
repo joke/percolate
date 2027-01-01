@@ -1,17 +1,14 @@
 package io.github.joke.percolate.spi.code;
 
 import io.github.joke.percolate.lib.javapoet.CodeBlock;
-import io.github.joke.percolate.spi.accessor.Read;
-import io.github.joke.percolate.spi.conversion.Rule;
-import io.github.joke.percolate.spi.conversion.TextForm;
 
 import static io.github.joke.percolate.spi.code.Codegen.Form.EXPRESSION;
 import static io.github.joke.percolate.spi.code.Codegen.Form.INFERRED;
 import static io.github.joke.percolate.spi.code.Codegen.Form.STATEMENTS;
 
 /**
- * The code of an extension for generated code: of a {@link Rule}, of a {@link Read}, of an operation of a container and
- * of a direction of a {@link TextForm}. The code asks the {@link CodeContext} for what it needs, such as the value of a
+ * The code of an extension for generated code: of a {@code Rule}, of a {@code Read}, of an operation of a container and
+ * of a direction of a {@code TextForm}. The code asks the {@link CodeContext} for what it needs, such as the value of a
  * premise or the body of a lambda.
  *
  * <p>Code states its {@link #form()}. A code that states none is an expression that has the target type at each place.

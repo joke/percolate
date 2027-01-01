@@ -2,7 +2,6 @@ package io.github.joke.percolate.spi.type;
 
 import io.github.joke.percolate.spi.ResolveCtx;
 import io.github.joke.percolate.spi.container.ContainerView;
-import io.github.joke.percolate.spi.container.Presence;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.lang.model.type.ArrayType;
@@ -144,7 +143,7 @@ public class TypeUse {
                 .collect(toUnmodifiableList());
     }
 
-    /** Whether the value can be {@code null}, or is a {@link Presence} type that can be empty. */
+    /** Whether the value can be {@code null}, or is a {@code Presence} type that can be empty. */
     public boolean canBeAbsent(final ResolveCtx ctx) {
         return isNullable()
                 || ctx.containerOf(this).filter(ContainerView::isPresence).isPresent();
@@ -152,7 +151,7 @@ public class TypeUse {
 
     /**
      * The name and the nullness of each part, for example {@code java.util.List!<java.lang.String?>}. It contains no
-     * annotation. The engine uses it as a part of the identity of a value, and it is not text for an error.
+     * annotation, and it is not a text for an error.
      */
     @Override
     @EqualsAndHashCode.Include
