@@ -50,6 +50,23 @@ class UnmappedDeclarationSpec extends Specification {
         'different ignored sources' | '@Ignore(source = "person.age")' | ''
     }
 
+    def 'a declaration that only one of two supertypes has rejected is a difference: #first and #second'() {
+        def compilation = compile([], mapper(
+                "interface First { ${first} @Map(target = 'name', source = 'person.name') Item map(Person person); } "
+                        .replace("'", '"') +
+                        "interface Second { ${second} @Map(target = 'name', source = 'person.name') Item map(Person person); }"
+                        .replace("'", '"'),
+                'interface TheMapper extends First, Second {}'))
+
+        expect:
+        texts(compilation).findAll { it.contains('different mapping declarations') }.size() == 1
+
+        where:
+        first       | second
+        '@Unmapped' | ''
+        ''          | '@Unmapped'
+    }
+
     def 'two supertypes with equal levels are one method'() {
         def declaration = '@Map(target = "name", source = "person.name") @Unmapped(source = Unmapped.Level.IGNORE) ' +
                 'Item map(Person person);'
