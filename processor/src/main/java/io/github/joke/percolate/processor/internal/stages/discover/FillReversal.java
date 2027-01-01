@@ -29,7 +29,8 @@ class FillReversal {
     void reverse(final Reversed reversed, final List<Line> lines, final Derived derived) {
         final var fills = reversed.getFirst().getFills();
         if (fills.stream().anyMatch(fill -> !fill.getOverPath().isEmpty())) {
-            derived.getErrors().add(reversed.firstName() + " has a @MapAll with over, which cannot be reversed");
+            derived.getErrors()
+                    .add(reversed.firstName() + " takes equal names from two objects, which cannot be reversed");
             return;
         }
         fills.stream()
