@@ -8,7 +8,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 - [x] 1.2 Add `haveEqualMarks` to `SharedSignatures` (design D2). Verify with `SharedSignaturesSpec`: one row for each row of the table in D2, one for a mark at a parameter, and one that shows that the same mark at the result and at a parameter is different.
 - [x] 1.3 Call it in `DiscoverAbstractMethodsStage.declarationOf` between the two steps that exist, with the text of D4. Verify with `DiscoverAbstractMethodsStageSpec`, and verify that the tests of 1.1 pass.
 - [x] 1.4 Verify that the tests in `InheritedMethodMatrixSpec`, `UnmodifiableMatrixSpec`, `ModifiabilityMatrixSpec` and `SharedReverseSpec` that exist pass without a change.
-- [ ] 1.5 Update the manual: the limit "A mark is never an error or a warning" in `collections.adoc`, the paragraph about two super-types in `mapper-structure.adoc`, and the row for two supertypes in `migration.adoc`. Verify with `./gradlew antora --no-configuration-cache`.
+- [x] 1.5 Update the manual: the limit "A mark is never an error or a warning" in `collections.adoc`, the paragraph about two super-types in `mapper-structure.adoc`, and the row for two supertypes in `migration.adoc`. Verify with `./gradlew antora --no-configuration-cache`.
 
 ## 2. Full verification
 
