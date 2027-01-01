@@ -11,7 +11,6 @@ import static io.github.joke.percolate.architecture.Packages.PROCESSOR;
 import static io.github.joke.percolate.architecture.Packages.REACTOR;
 import static io.github.joke.percolate.architecture.Packages.REACTOR_BLOCKING;
 import static io.github.joke.percolate.architecture.Packages.SPI;
-import static io.github.joke.percolate.architecture.Packages.SPI_TREE;
 import static io.github.joke.percolate.architecture.Packages.STRATEGY_MODULES;
 import static io.github.joke.percolate.architecture.Packages.TEST_FOUNDATION;
 
@@ -57,7 +56,7 @@ public class ModuleLayeringRules implements ArchRulesService {
             .resideInAPackage(ANNOTATIONS)
             .should()
             .dependOnClassesThat()
-            .resideInAnyPackage(SPI_TREE, PROCESSOR, BUILTINS, REACTOR, REACTOR_BLOCKING, TEST_FOUNDATION)
+            .resideInAnyPackage(SPI, PROCESSOR, BUILTINS, REACTOR, REACTOR_BLOCKING, TEST_FOUNDATION)
             .allowEmptyShould(true)
             .as("The annotations depend on no other percolate module")
             .because("a consumer puts annotations on its compile classpath without pulling in the processor");

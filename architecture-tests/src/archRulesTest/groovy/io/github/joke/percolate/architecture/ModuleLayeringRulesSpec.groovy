@@ -4,6 +4,7 @@ import com.netflix.nebula.archrules.core.Runner
 import io.github.joke.percolate.AnnotationTouchesSpi
 import io.github.joke.percolate.processor.violators.EngineTouchesStrategy
 import io.github.joke.percolate.spi.SpiTouchesEngine
+import io.github.joke.percolate.spi.conversion.SpiSubpackageTouchesEngine
 import io.github.joke.percolate.builtins.violators.StrategySide
 import io.github.joke.percolate.test.violators.HarnessTouchesStrategy
 import spock.lang.Specification
@@ -31,6 +32,11 @@ class ModuleLayeringRulesSpec extends Specification {
     def 'spi reaching the engine is reported'() {
         expect:
         Runner.check(ModuleLayeringRules.SPI_DEPENDS_ON_NEITHER_SIDE, SpiTouchesEngine).hasViolation()
+    }
+
+    def 'a subpackage of spi reaching the engine is reported'() {
+        expect:
+        Runner.check(ModuleLayeringRules.SPI_DEPENDS_ON_NEITHER_SIDE, SpiSubpackageTouchesEngine).hasViolation()
     }
 
     def 'the annotations reaching spi is reported'() {

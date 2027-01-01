@@ -15,8 +15,9 @@ final class Packages {
     /** The annotations live directly in the root package, alongside unrelated root-level classes. */
     static final String ANNOTATIONS = ROOT;
 
-    static final String SPI = ROOT + ".spi";
-    static final String SPI_TREE = SPI + "..";
+    /** The contract, with its subpackages. */
+    static final String SPI = ROOT + ".spi..";
+
     static final String PROCESSOR = ROOT + ".processor..";
     static final String PROCESSOR_INTERNAL = ROOT + ".processor.internal..";
     static final String BUILTINS = ROOT + ".builtins..";
