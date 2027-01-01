@@ -14,18 +14,34 @@ extensions of the same SPI that you use.
 
 Each role answers one question. Select the role that fits your question:
 
-[cols="2,1"]
+[cols="2,1,1"]
 |===
-| Question | Role
+| Question | Role | Package
 
-| How does a plain value become a different one? | <<_a_conversion,`Conversion`>>
-| How is this type built? | <<_a_form_of_construction,`Construction`>>
-| What does this segment of a path give? | <<_an_accessor,`Accessor`>>
-| What is this container? | <<_containers,`Sequence` or `Presence`>>
-| What is the text of this type? | <<_the_text_of_a_type,`TextForm`>>
-| What does this annotation declare? | <<_an_annotation,`DirectiveReader`>>
-| Which rule of any kind reaches this goal? (advanced) | <<_a_rule_of_any_kind,`RuleStrategy`>>
+| How does a plain value become a different one? | <<_a_conversion,`Conversion`>> | `conversion`
+| How is this type built? | <<_a_form_of_construction,`Construction`>> | `construction`
+| What does this segment of a path give? | <<_an_accessor,`Accessor`>> | `accessor`
+| What is this container? | <<_containers,`Sequence` or `Presence`>> | `container`
+| What is the text of this type? | <<_the_text_of_a_type,`TextForm`>> | `conversion`
+| What does this annotation declare? | <<_an_annotation,`DirectiveReader`>> | `directive`
+| Which rule of any kind reaches this goal? (advanced) | <<_a_rule_of_any_kind,`RuleStrategy`>> | `conversion`
 |===
+
+Each package in the table is below `io.github.joke.percolate.spi`. It has the role and the types that only this role
+gives or gets, such as `Accessor` and `Read` in `accessor`. Three more packages have the types that the roles use
+together:
+
+[cols="1,3"]
+|===
+| Package | What it is for
+
+| `code` | generated code, such as `Codegen`, `CodeContext`, `Body` and `MemberRequest`
+| `method` | the methods that the generated class can call, such as `CallableMethods` and `MethodCandidate`
+| `type` | types and members, such as `TypeUse`, `Nullability` and `Member`
+|===
+
+The package `io.github.joke.percolate.spi` itself has the types that more than one role uses and that none of these
+packages is for, such as `Extension`, `ResolveCtx` and `Weights`.
 
 == One registration
 
