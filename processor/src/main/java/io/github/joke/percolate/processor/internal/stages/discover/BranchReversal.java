@@ -8,8 +8,7 @@ import lombok.NoArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 // What the branches of the first method become in the reverse, as each branch states itself. An own branch of the
-// reverse
-// does not replace a statement.
+// reverse does not replace a statement.
 @NoArgsConstructor(onConstructor_ = @Inject)
 class BranchReversal {
 

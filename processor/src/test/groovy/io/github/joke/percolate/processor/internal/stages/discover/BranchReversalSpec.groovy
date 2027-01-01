@@ -1,11 +1,10 @@
 package io.github.joke.percolate.processor.internal.stages.discover
 
+import io.github.joke.percolate.spi.Subject
 import io.github.joke.percolate.spi.directive.Reversal
 import io.github.joke.percolate.spi.method.ResolvedMethod
-import io.github.joke.percolate.spi.Subject
 import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
-
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -16,7 +15,7 @@ import static io.github.joke.percolate.processor.internal.stages.discover.Revers
 @Tag('unit')
 class BranchReversalSpec extends Specification {
 
-    BranchReversal reversal = new BranchReversal()
+    BranchReversal reversal = Spy()
 
     Subject subject = Mock()
     ExecutableElement element = Stub()
@@ -34,74 +33,64 @@ class BranchReversalSpec extends Specification {
                 [] as Set, subject)
     }
 
-    def 'a replacement is a branch of the reverse, at the place of the reverse'() {
-        def given = input('b', 'old').withReversal(Optional.of(Reversal.replacedBy(input('b', 'new'))))
+    def 'each branch gives its error and its replacement, and equal errors appear one time'() {
+        def one = input('b', 'one')
+        def two = input('b', 'two')
+        def three = input('b', 'three')
+        def replaced = input('b', 'new')
+        def given = reversed([one, two, three])
 
         when:
-        reversal.reverse(reversed([given]), derived)
+        reversal.reverse(given, derived)
 
         then:
+        1 * reversal.error(given, one) >> Optional.of('lost')
+        1 * reversal.error(given, two) >> Optional.of('lost')
+        1 * reversal.error(given, three) >> Optional.empty()
+        1 * reversal.replacement(given, one) >> Optional.empty()
+        1 * reversal.replacement(given, two) >> Optional.of(replaced)
+        1 * reversal.replacement(given, three) >> Optional.of(replaced)
+        1 * reversal._
         0 * _
 
         expect:
-        derived.branches == [input('b', 'new').withSubject(subject)]
-        derived.errors == []
+        derived.errors == ['lost']
+        derived.branches == [replaced, replaced]
     }
 
-    def 'a dropped branch gives nothing'() {
-        def given = input('b').withReversal(Optional.of(Reversal.dropped()))
-
-        when:
-        reversal.reverse(reversed([given]), derived)
-
-        then:
-        0 * _
+    def 'the error of a branch #what'() {
+        def branch = input('b').withReversal(statement)
 
         expect:
-        derived.branches == []
-        derived.errors == []
+        reversal.error(reversed([branch], [input('b')]), branch) == error
+
+        where:
+        what                 | statement                                    || error
+        'that is replaced'   | Optional.of(Reversal.replacedBy(input('n'))) || Optional.empty()
+        'that is dropped'    | Optional.of(Reversal.dropped())              || Optional.empty()
+        'that is refused'    | Optional.of(Reversal.refused('', 'lost'))    ||
+                Optional.of("a branch of 'to()' has no reverse: lost")
+        'with no statement'  | Optional.empty()                             ||
+                Optional.of("a branch of 'to()' has no reverse. Declare the mapping of this method itself")
     }
 
-    def 'a refused branch is an error with its reason'() {
-        def given = input('b').withReversal(Optional.of(Reversal.refused('', 'lost')))
-
-        when:
-        reversal.reverse(reversed([given]), derived)
-
-        then:
-        0 * _
+    def 'a replacement stands at the declaration of the reverse'() {
+        def branch = input('b', 'old').withReversal(Optional.of(Reversal.replacedBy(input('b', 'new'))))
 
         expect:
-        derived.branches == []
-        derived.errors == ["a branch of 'to()' has no reverse: lost"]
+        reversal.replacement(reversed([branch]), branch) == Optional.of(input('b', 'new').withSubject(subject))
     }
 
-    def 'a branch without a statement is an error, also with an own branch'() {
-        when:
-        reversal.reverse(reversed([input('b')], [input('b')]), derived)
-
-        then:
-        0 * _
+    def 'a branch that #what has no replacement'() {
+        def branch = input('b').withReversal(statement)
 
         expect:
-        derived.branches == []
-        derived.errors == ["a branch of 'to()' has no reverse. Declare the mapping of this method itself"]
-    }
+        reversal.replacement(reversed([branch]), branch) == Optional.empty()
 
-    def 'equal errors appear one time, and each replacement stays'() {
-        def refused = input('b').withReversal(Optional.of(Reversal.refused('', 'lost')))
-        def replaced = input('b').withReversal(Optional.of(Reversal.replacedBy(input('b', 'new'))))
-
-        when:
-        reversal.reverse(reversed([refused, replaced, input('b'), refused, replaced, input('b')]), derived)
-
-        then:
-        0 * _
-
-        expect:
-        derived.branches == [input('b', 'new').withSubject(subject)] * 2
-        derived.errors == [
-                "a branch of 'to()' has no reverse: lost",
-                "a branch of 'to()' has no reverse. Declare the mapping of this method itself"]
+        where:
+        what               | statement
+        'is dropped'       | Optional.of(Reversal.dropped())
+        'is refused'       | Optional.of(Reversal.refused('', 'lost'))
+        'states nothing'   | Optional.empty()
     }
 }

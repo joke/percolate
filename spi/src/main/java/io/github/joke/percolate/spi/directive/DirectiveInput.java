@@ -7,11 +7,13 @@ import lombok.Value;
 import lombok.With;
 
 /**
- * One entry of the open set of inputs of a declared binding: {@code key} names the member ({@code "constant"}, {@code
- * "format"}, {@code "enum"}, …); a <b>scalar</b> input (e.g. {@code @Map(format = "…")}) carries its literal in
- * {@link #getValue()}; a <b>structured</b>, repeatable input (e.g. one {@code @MapEnum} entry) carries its named parts
- * through {@link #member(String)} instead. {@link #getSubject()} is the position that a reader captured while it read
- * the annotation member. A strategy never builds one, it only hands it back, e.g. inside a refusal.
+ * One input that a reader declares and percolate does not interpret: an option of a binding, see
+ * {@link DirectiveSink#input}, or a branch, see {@link DirectiveSink#branch}. {@code key} names the member
+ * ({@code "constant"}, {@code "format"}, {@code "enum"}, …); a <b>scalar</b> input (e.g. {@code @Map(format = "…")})
+ * carries its literal in {@link #getValue()}; a <b>structured</b>, repeatable input (e.g. one {@code @MapEnum} entry)
+ * carries its named parts through {@link #member(String)} instead. {@link #getSubject()} is the position that a reader
+ * captured while it read the annotation member. A strategy never builds one, it only hands it back, e.g. inside a
+ * refusal.
  */
 @Value
 public class DirectiveInput {

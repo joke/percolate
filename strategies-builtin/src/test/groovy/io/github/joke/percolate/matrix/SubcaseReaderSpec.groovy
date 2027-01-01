@@ -79,6 +79,19 @@ class SubcaseReaderSpec extends Specification {
         }
     }
 
+    def 'an error of a replaced branch stands at the declaration of the reverse'() {
+        def compilation = compile([], declarations(
+                'reverse = Subcase.Statement.REPLACED',
+                OWN_FISH + '@MapSubtype(source = DogDto.class, target = Dog.class) @Reverse("to")'))
+
+        expect:
+        errors(compilation).size() == 1
+        errors(compilation).first().contains('@MapSubtype declares the source m.DogDto two times')
+        compilation.errors().first().with {
+            source.getCharContent(false).toString().substring(position as int).startsWith('@Reverse')
+        }
+    }
+
     def 'three branches with the same reason give one error'() {
         def found = errors(compile([], [
                 mapper(SUBCASE + '(sources = {Dog.class, Cat.class, Cow.class}, ' +

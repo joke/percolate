@@ -94,3 +94,6 @@ A mapping of equal names is no opaque fact: the engine fills the properties itse
 - The order "after its own branches" is verified with generated code: the reverse method gives the same code as a hand-written method with the branches in this order.
 - The tests of task 1.2 are in one commit with tasks 1.3 and 1.4. The build is not green without the reason of `@MapSubtype`.
 - Task 2.2 names one text of `BindReversal` with the name of an annotation. There is a second one: the text for two lines that set the same target also proposes a `@Map`. It is not changed, because the proposal leaves the other texts that name `@Map` out of this change.
+- The verification found that the manual page `reverse-mapping.adoc` did not name a branch of a third-party annotation in its list of what cannot be reversed. The list names it now.
+- The Javadoc of `spi` uses "input" for each `DirectiveInput`, "option" for an input of `DirectiveSink.input` and "branch" for an input of `DirectiveSink.branch`. The class Javadoc of `DirectiveInput` defines the words.
+- A compile test fixes the position of a replaced branch: an error of the strategy about it stands at the declaration of the reverse.
