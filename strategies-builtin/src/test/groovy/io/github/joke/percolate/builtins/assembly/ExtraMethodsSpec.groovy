@@ -34,7 +34,8 @@ class ExtraMethodsSpec extends Specification {
         'a static method reads nothing'                         | [field('name'), accessor('x', TypeKind.DECLARED, [Modifier.STATIC])] | ['name', 'x'] | ['x']
         'a method with a parameter reads nothing'               | [field('name'), withParameter('x')]              | ['name', 'x']         | ['x']
         'a getter names a property'                             | [accessor('getName'), accessor('isDone', TypeKind.BOOLEAN)] | ['name', 'done', 'x'] | ['x']
-        'a method with is and no boolean result keeps its name'  | [abstractAccessor('isOpen')]                     | ['isOpen', 'open']    | ['open']
+        'a method with is and no boolean result covers both'     | [abstractAccessor('isOpen')]                     | ['isOpen', 'open']    | []
+        'a method beside a method with is can still be extra'    | [abstractAccessor('isOpen')]                     | ['isOpen', 'open', 'add'] | ['add']
         'the name without is does not cover such a method'       | [abstractAccessor('isOpen')]                     | ['open', 'add']       | []
         'an accessor with the name of the method names it'      | [accessor('name')]                               | ['name', 'x']         | ['x']
         'a field without a method of its name keeps all'        | [field('name'), field('zipCode')]                | ['name', 'zip']       | []
@@ -58,6 +59,18 @@ class ExtraMethodsSpec extends Specification {
         'isDone'  | TypeKind.BOOLEAN  | 'done'
         'isOpen'  | TypeKind.DECLARED | 'isOpen'
         'name'    | TypeKind.DECLARED | 'name'
+    }
+
+    def 'the names of the accessor #name with a #result result are #names'() {
+        expect:
+        ExtraMethods.namesOf(accessor(name, result), context([])).distinct().toList() == names
+
+        where:
+        name      | result            | names
+        'getName' | TypeKind.DECLARED | ['getName', 'name']
+        'isDone'  | TypeKind.BOOLEAN  | ['isDone', 'done']
+        'isOpen'  | TypeKind.DECLARED | ['isOpen', 'open']
+        'name'    | TypeKind.DECLARED | ['name']
     }
 
     // No production code calls the constructor: the holder is a namespace.
