@@ -108,7 +108,7 @@ class ReverseErrorSpec extends Specification {
                 '@MapSubtype(source = Dog.class, target = DogDto.class) PetDto to(Pet pet); @MapAll(source = "dog") DogDto dog(Dog dog); @Reverse("to") Pet map(PetDto dto);' |
                 ['public sealed interface Pet permits Dog {}', 'public record Dog(String name) implements Pet {}',
                         'public interface PetDto {}', 'public record DogDto(String name) implements PetDto {}'] |
-                'has a @MapSubtype, which cannot be reversed'
+                "a branch of 'to(m.Pet)' has no reverse: @MapSubtype cannot be reversed"
         'two enum entries with one target' |
                 '@MapEnum(source = "A", target = "OTHER") @MapEnum(source = "B", target = "OTHER") Colour to(Shade s); @Reverse Shade map(Colour c);' |
                 ['public enum Shade { A, B }', 'public enum Colour { OTHER }'] |
@@ -129,6 +129,27 @@ class ReverseErrorSpec extends Specification {
 
         expect:
         error.source.getCharContent(false).toString().substring(error.position as int).startsWith('@Reverse')
+    }
+
+    def 'two branches give one error, also with an own branch at the reverse: #own'() {
+        def found = messages([
+                mapper('@MapSubtype(source = Dog.class, target = DogDto.class) ' +
+                        '@MapSubtype(source = Cat.class, target = CatDto.class) PetDto to(Pet pet); ' +
+                        '@MapAll(source = "dog") DogDto dog(Dog dog); @MapAll(source = "cat") CatDto cat(Cat cat); ' +
+                        "@MapAll(source = \"dto\") Dog dogBack(DogDto dto); ${own} @Reverse(\"to\") Pet map(PetDto dto);"),
+                'public sealed interface Pet permits Dog, Cat {}',
+                'public record Dog(String name) implements Pet {}',
+                'public record Cat(String name) implements Pet {}',
+                'public sealed interface PetDto permits DogDto, CatDto {}',
+                'public record DogDto(String name) implements PetDto {}',
+                'public record CatDto(String name) implements PetDto {}'])
+
+        expect:
+        found.size() == 1
+        found.first().contains("a branch of 'to(m.Pet)' has no reverse: @MapSubtype cannot be reversed")
+
+        where:
+        own << ['', '@MapSubtype(source = DogDto.class, target = Dog.class)']
     }
 
     def 'a mapping over a second object cannot be reversed'() {

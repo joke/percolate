@@ -3,6 +3,7 @@ package io.github.joke.percolate.thirdparty;
 import java.lang.annotation.Retention;
 import java.lang.annotation.Target;
 
+import static io.github.joke.percolate.thirdparty.Subcase.Statement.NONE;
 import static java.lang.annotation.ElementType.METHOD;
 import static java.lang.annotation.RetentionPolicy.CLASS;
 
@@ -16,7 +17,7 @@ public @interface Subcase {
 
     Class<?>[] targets();
 
-    Statement reverse() default Statement.NONE;
+    Statement reverse() default NONE;
 
     // Why the branches cannot be reversed, for REFUSED.
     String reason() default "";

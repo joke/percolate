@@ -22,6 +22,7 @@ class ReverseDerivation {
     private final InputReversal inputs;
     private final FillReversal fills;
     private final IgnoreReversal ignores;
+    private final BranchReversal branches;
 
     // Both methods have exactly one parameter that is not ambient; the selection ensures it.
     @VisibleForTesting
@@ -30,9 +31,7 @@ class ReverseDerivation {
                 first, own, sources.names(first).get(0), sources.names(own).get(0), sources.ambient(first), subject);
         final var lines = reader.lines(first);
         final var derived = new Derived();
-        if (!first.getBranches().isEmpty()) {
-            derived.getErrors().add(reversed.firstName() + " has a @MapSubtype, which cannot be reversed");
-        }
+        branches.reverse(reversed, derived);
         binds.reverse(reversed, lines, derived);
         fills.reverse(reversed, lines, derived);
         ignores.reverse(reversed, lines, derived);
@@ -55,7 +54,8 @@ class ReverseDerivation {
                 own.getScopeInputOverrides(),
                 own.getIgnoredTargets(),
                 own.getMethods(),
-                own.getBranches(),
+                concat(own.getBranches().stream(), derived.getBranches().stream())
+                        .collect(toUnmodifiableList()),
                 concat(own.getFills().stream(), derived.getFills().stream()).collect(toUnmodifiableList()),
                 concat(own.getIgnoredSources().stream(), derived.getIgnored().stream())
                         .collect(toUnmodifiableList()),

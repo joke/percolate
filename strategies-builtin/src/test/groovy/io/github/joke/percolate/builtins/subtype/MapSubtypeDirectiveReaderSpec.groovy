@@ -4,6 +4,7 @@ import com.google.testing.compile.Compiler
 import com.google.testing.compile.JavaFileObjects
 import io.github.joke.percolate.spi.directive.DirectiveInput
 import io.github.joke.percolate.spi.directive.DirectiveSink
+import io.github.joke.percolate.spi.directive.Reversal
 import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
@@ -43,6 +44,7 @@ class MapSubtypeDirectiveReaderSpec extends Specification {
             verifyAll(input) {
                 key == '@MapSubtype'
                 members == [source: 'examples.Pets.DogDto', target: 'examples.Pets.Dog']
+                reversal == Optional.of(Reversal.refused('', '@MapSubtype cannot be reversed'))
             }
         }
         1 * sink.branch { DirectiveInput input ->
