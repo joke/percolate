@@ -1,4 +1,4 @@
-package io.github.joke.percolate.builtins
+package io.github.joke.percolate.builtins.reverse
 
 import io.github.joke.percolate.spi.directive.DirectiveSink
 import io.github.joke.percolate.spi.Subjects

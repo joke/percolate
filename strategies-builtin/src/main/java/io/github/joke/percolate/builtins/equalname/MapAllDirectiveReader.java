@@ -1,4 +1,4 @@
-package io.github.joke.percolate.builtins;
+package io.github.joke.percolate.builtins.equalname;
 
 import com.google.auto.service.AutoService;
 import com.groupcdg.pitest.annotations.CoverageIgnore;
