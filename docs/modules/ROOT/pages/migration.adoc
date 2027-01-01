@@ -659,6 +659,53 @@ The services `ExpansionStrategy`, `Container`, `TextForm`, `DirectiveReader` and
 registered class without a role is an error. A class can have more than one role, and percolate creates one instance of
 it.
 
+==== The packages
+
+The types of the SPI are in packages by their purpose. Change each import with this table. The code does not change.
+
+[cols="1,3"]
+|===
+| Package | Types
+
+| `io.github.joke.percolate.spi`
+| `Extension`, `CompilerOption`, `ResolveCtx`, `ExtensionQuestions`, `Subject`, `Subjects`, `Weights`
+
+| `io.github.joke.percolate.spi.accessor`
+| `Accessor`, `Read`
+
+| `io.github.joke.percolate.spi.construction`
+| `Construction`, `Shape`, `Property`
+
+| `io.github.joke.percolate.spi.container`
+| `Container`, `Sequence`, `Presence`, `ContainerView`
+
+| `io.github.joke.percolate.spi.conversion`
+| `Conversion`, `RuleStrategy`, `TextForm`, `Goal`, `Place`, `Answer`, `ConversionAnswer`, `ConversionStep`, `Rule`,
+  `Premise`, `Refusal`, `Decline`
+
+| `io.github.joke.percolate.spi.directive`
+| `DirectiveReader`, `DirectiveSink`, `LevelSink`, `CallableSink`, `DirectiveInput`, `Reversal`, `Visibility`,
+  `UnmappedLevel`, `UnmappedSide`
+
+| `io.github.joke.percolate.spi.code`
+| `Codegen`, `CodeContext`, `Body`, `MemberRequest`
+
+| `io.github.joke.percolate.spi.method`
+| `CallableMethods`, `MethodCandidate`, `CallParameter`, `ResolvedMethod`, `Receiver`, `ThisReceiver`
+
+| `io.github.joke.percolate.spi.type`
+| `TypeUse`, `Nullability`, `Modifiability`, `TypeQuestions`, `Member`, `MemberQuestions`
+|===
+
+The name of the service does not change, so a file in `META-INF/services` keeps its name.
+
+`SwitchStyle` is not part of the SPI any more. Only the built-in extensions use it. If your extension used it, declare
+an enum of your own.
+
+The built-in extensions are now in `io.github.joke.percolate.builtins`. Before 2.0.0, they were in
+`io.github.joke.percolate.spi.builtins`, which looked like a part of the SPI, but is a different artifact. An error that
+names a built-in extension shows the new name.
+
 [#_each_role_before_and_after]
 ==== Each role before and after
 
