@@ -54,6 +54,12 @@ Percolate compares the statements also if no method of the mapper is a reverse. 
 
 *Alternative: compare the statements only for the first method of a reverse.* `ReverseDerivation` has only one declaration at that point, so the discovery would have to keep all of them. This is more structure for a very rare case. Rejected.
 
+### D3: A rejection is a part of the comparison
+
+`DiscoverMappingsStage` reports the rejections of the one declaration that percolate takes. A declaration with only a rejection, for example an `@Unmapped` without a level, had the same text as a declaration without annotations. So the name of the supertype decided if the error appeared. `directives` now writes the message of each rejection, without its position. This is the existing requirement "One method from two super-types is one method" of `mapper-discovery`, so no new requirement is necessary.
+
+**Not covered:** a mark such as `@Unmodifiable` on the result or on a parameter in only one of the declarations. No reader finds it: it is a part of the type, such as the nullness, and the rule for the declaration that satisfies all does not look at it. The name of the supertype decides it. This needs a decision about that rule, and it is not in this change.
+
 ## Risks / Trade-offs
 
 - [A mapper without a `@Reverse` that compiles today gets an error, for example with the two interfaces of the proposal] → It needs the same method in two supertypes, one of them with a type variable as its source, and both with `@MapEnum`. The error gives the solution: declare the method in the mapper.

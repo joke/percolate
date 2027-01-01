@@ -1,5 +1,6 @@
 package io.github.joke.percolate.processor.internal.stages.discover;
 
+import io.github.joke.percolate.processor.Diagnostic;
 import io.github.joke.percolate.processor.MapperContext;
 import io.github.joke.percolate.processor.model.Bind;
 import io.github.joke.percolate.processor.model.Fill;
@@ -135,6 +136,7 @@ final class SharedSignatures {
                         sink.getInputsByTarget().entrySet().stream().flatMap(this::texts),
                         branchTexts(sink.getBranches()),
                         sink.getReverses().stream().map(this::reverseText),
+                        sink.getRejections().stream().map(this::rejectionText),
                         callable.getScopeInputs().stream().map(override -> parameterText(override, parameters)),
                         Stream.of("onlyByName").filter(text -> callable.isOnlyByName()))
                 .flatMap(identity())
@@ -181,6 +183,12 @@ final class SharedSignatures {
     @VisibleForTesting
     String levelText(final Map.Entry<UnmappedSide, UnmappedLevel> level) {
         return "unmapped " + level.getKey() + " " + level.getValue();
+    }
+
+    // Only the declaration that percolate takes reports its rejections, so a different one would be lost.
+    @VisibleForTesting
+    String rejectionText(final Diagnostic rejection) {
+        return "reject " + quoted(rejection.getMessage());
     }
 
     @VisibleForTesting

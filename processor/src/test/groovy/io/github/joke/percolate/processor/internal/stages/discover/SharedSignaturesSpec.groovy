@@ -433,6 +433,29 @@ class SharedSignaturesSpec extends Specification {
         actual == '[branch 0 z, branch 1 a] []'
     }
 
+    def 'a rejection is a declaration of its own, written without its position'() {
+        ExecutableElement element = Mock()
+        def method = new ResolvedMethod(element, result, [], [])
+
+        when:
+        def actual = signatures.directives(ctx, method)
+
+        then:
+        1 * readers.read(ctx, method) >> declaring { DirectiveSink sink ->
+            sink.reject(Mock(Subject), 'no level')
+        }
+        1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
+        1 * element.parameters >> []
+        1 * signatures.rejectionText { it.message == 'no level' } >> { callRealMethod() }
+        1 * signatures.quoted('no level') >> 'q'
+        1 * signatures.branchTexts([]) >> { callRealMethod() }
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == '[reject q] []'
+    }
+
     def 'an input is written with its slot and its statement, without its position'() {
         def input = DirectiveInput.structured('enum', [target: 'B', source: 'A'], Mock(Subject))
                 .withSlot('A')

@@ -100,6 +100,24 @@ class SharedReverseSpec extends Specification {
         'Beta'  | 'Alpha'
     }
 
+    def 'a declaration in the mapper solves the conflict of an enum mapping: #generic is generic'() {
+        def compilation = compile([], [
+                "@Mapper public interface TheMapper extends ${generic}<E, F>, ${concrete} { ".toString() +
+                        '@Override @MapEnum(source = "A", target = "X") F map(E s); @Reverse E back(F f); }',
+                "public interface ${generic}<S, T> { @MapEnum(source = \"A\", target = \"X\") T map(S s); }".toString(),
+                "public interface ${concrete} { @MapEnum(source = \"A\", target = \"X\") F map(E s); }".toString(),
+                'public enum E { A, B }',
+                'public enum F { X, B }'])
+
+        expect:
+        errors(compilation) == []
+
+        where:
+        generic | concrete
+        'Alpha' | 'Beta'
+        'Beta'  | 'Alpha'
+    }
+
     private static String link(final String name, final String reverseFormat) {
         "public interface ${name} { @io.github.joke.percolate.thirdparty.Link(target = \"text\", source = \"event.day\", " +
                 "format = \"yyyy-MM-dd\", reverseFormat = \"${reverseFormat}\") Dto map(Event event); }"

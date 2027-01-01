@@ -19,6 +19,7 @@ This mapper fails, because `@MapEnum` of `I1` cannot be reversed. If the two int
 
 - Two inherited declarations are different if an option or a branch has a different reverse: a different replacement, a different reason, or a statement in only one of them.
 - They are also different if only the slot of an option is different, because the slot decides which derived option an own one replaces.
+- They are also different if only one of them has a declaration that a reader rejects (design D3).
 - The result is the error that exists today: the method is declared by two supertypes with different mapping declarations, and the author declares it in the mapper.
 
 Not in this change:
