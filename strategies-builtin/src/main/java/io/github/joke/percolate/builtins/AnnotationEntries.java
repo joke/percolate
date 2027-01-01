@@ -18,14 +18,13 @@ import org.jspecify.annotations.Nullable;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
-// The one thin javax.lang.model helper shared by every built-in io.github.joke.percolate.spi.directive.DirectiveReader
-// (design
-// D4/D7 of change decouple-engine-from-strategy-semantics): finds every mirror of a mapping annotation among the own
-// annotations of a method or a type — classified by qualified name (every built-in mapping annotation is a top-level
-// type, so this needs no Elements.getBinaryName compiler service) — unwrapping its @Repeatable container generically,
-// and reads only the written members of each match via AnnotationMirror.getElementValues() (never
-// AnnotationMirrors.getAnnotationValue, which fills in defaults). It decides nothing about presence beyond that:
-// which members are mandatory, optional, or structured is the caller's concern.
+// The one thin javax.lang.model helper shared by every built-in DirectiveReader (design D4/D7 of change
+// decouple-engine-from-strategy-semantics): finds every mirror of a mapping annotation among the own annotations of a
+// method or a type — classified by qualified name (every built-in mapping annotation is a top-level type, so this needs
+// no Elements.getBinaryName compiler service) — unwrapping its @Repeatable container generically, and reads only the
+// written members of each match via AnnotationMirror.getElementValues() (never AnnotationMirrors.getAnnotationValue,
+// which fills in defaults). It decides nothing about presence beyond that: which members are mandatory, optional, or
+// structured is the caller's concern.
 @UtilityClass
 @CoverageIgnore
 public class AnnotationEntries {

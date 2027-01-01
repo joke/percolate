@@ -18,10 +18,8 @@ import static java.lang.String.join;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
-// Two bindings at one target path are an error (design D7 of change decouple-engine-from-strategy-semantics)
-// regardless of which io.github.joke.percolate.spi.directive.DirectiveReader declared them — a property of the sink,
-// not
-// of any annotation.
+// Two bindings at one target path are an error (design D7 of change decouple-engine-from-strategy-semantics) regardless
+// of which DirectiveReader declared them — a property of the sink, not of any annotation.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 public final class ValidateNoDuplicateTargetsStage implements Stage {
 

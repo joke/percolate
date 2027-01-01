@@ -36,8 +36,8 @@ public abstract class MemberRequest {
 
     /**
      * A method member returning {@code returnType} over {@code parameters}, with {@code body} as its complete
-     * statement body. Percolate makes the name of the method from
-     * {@code nameHint}, and gives it a different one if the hint is already in use.
+     * statement body. Percolate makes the name of the method from {@code nameHint}, and gives it a different one if the
+     * hint is already in use.
      */
     public static MemberRequest method(
             final String nameHint,

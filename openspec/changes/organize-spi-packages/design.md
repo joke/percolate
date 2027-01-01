@@ -156,7 +156,7 @@ An author changes the imports with the table on the migration page. No code chan
 
 ## Choices made during the implementation
 
-- `CodegenSurfaceSpec` moved to `code`, with `Codegen` and `Rule`, which it is about. It still looks for the removed types in `io.github.joke.percolate.spi` only, as before.
+- `CodegenSurfaceSpec` moved to `code`, with `Codegen` and `Rule`, which it is about. It looks for the removed types, which include `SwitchStyle`, in `io.github.joke.percolate.spi` and in all its eight subpackages, as the delta spec of `expansion-strategy-spi` demands. A second feature finds a present type in each of these packages, so a wrong path cannot pass unseen.
 - A `{@link}` that needed an import only for the Javadoc is a `{@code}` now.
 - "The engine" and "the core" are "percolate" or are removed in all Javadoc of `spi`, also in types that D7 does not list.
 - The longer names made the formatter wrap some `//` comments in the commit of the move.

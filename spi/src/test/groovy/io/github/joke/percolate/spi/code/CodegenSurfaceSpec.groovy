@@ -5,44 +5,47 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 /**
- * Pins the trimmed codegen surface (readable-graph-dumps): {@code Rule} carries a typed {@code label},
- * {@code Codegen.render} takes only a {@code CodeContext}, and the dead {@code VarNames} /
- * {@code LoopContainerCodegen} types no longer exist in the SPI package.
+ * Pins the trimmed codegen surface: {@code Rule} carries a typed {@code label}, {@code Codegen.render} takes only a
+ * {@code CodeContext}, and no package of the SPI has a retired type.
  */
 @Tag('unit')
 class CodegenSurfaceSpec extends Specification {
 
-    def 'VarNames is not part of the SPI'() {
-        when:
-        Class.forName('io.github.joke.percolate.spi.VarNames')
+    static final List<String> PACKAGES = [
+            '', 'accessor/', 'code/', 'construction/', 'container/', 'conversion/', 'directive/', 'method/', 'type/',
+    ]
 
-        then:
-        thrown(ClassNotFoundException)
-        0 * _
-    }
-
-    def 'LoopContainerCodegen is not part of the SPI'() {
-        when:
-        Class.forName('io.github.joke.percolate.spi.LoopContainerCodegen')
-
-        then:
-        thrown(ClassNotFoundException)
-        0 * _
-    }
-
-    def 'the removed type #type is not part of the SPI'() {
-        when:
-        Class.forName("io.github.joke.percolate.spi.$type")
-
-        then:
-        thrown(ClassNotFoundException)
-        0 * _
+    def 'the removed type #type is in no package of the SPI'() {
+        expect:
+        PACKAGES.findAll { Codegen.getResource("/io/github/joke/percolate/spi/$it${type}.class") } == []
 
         where:
         type << [
-                'OperationCodegen', 'BodyCodegen', 'ScopeCodegen', 'EntryCodegen', 'BranchCodegen', 'IncomingValues',
-                'BodyRenderContext', 'BranchRenderContext', 'EntryRenderContext', 'Branch', 'ScopeBody', 'SingleValue',
+                'SwitchStyle', 'OperationCodegen', 'BodyCodegen', 'ScopeCodegen', 'EntryCodegen', 'BranchCodegen',
+                'IncomingValues', 'ExpansionStrategy', 'NonNullContent', 'ExpansionStep', 'Slot', 'Frontier',
+                'EdgeCodegen', 'GroupCodegen', 'VarNames', 'Intent', 'ElementScope', 'Bridge', 'GroupTarget',
+                'PathSegmentResolver', 'BridgeStep', 'GroupBuild', 'ResolvedSegment', 'ScopeTransition', 'SourceStep',
+                'ElementSeed', 'LoopContainerCodegen', 'BodyRenderContext', 'BranchRenderContext',
+                'EntryRenderContext', 'Branch', 'ScopeBody', 'SingleValue',
         ]
+    }
+
+    // without this, a wrong path in the feature above finds nothing and passes
+    def 'the search for a removed type finds the present type #type'() {
+        expect:
+        PACKAGES.findAll { Codegen.getResource("/io/github/joke/percolate/spi/$it${type}.class") } == [location]
+
+        where:
+        type          | location
+        'Extension'   | ''
+        'Read'        | 'accessor/'
+        'Codegen'     | 'code/'
+        'Shape'       | 'construction/'
+        'Container'   | 'container/'
+        'Rule'        | 'conversion/'
+        'Reversal'    | 'directive/'
+        'Receiver'    | 'method/'
+        'TypeUse'     | 'type/'
     }
 
     def 'Codegen.render takes only a CodeContext'() {

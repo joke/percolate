@@ -8,10 +8,9 @@ import lombok.experimental.UtilityClass;
 import static java.util.stream.Collectors.joining;
 import static javax.lang.model.type.TypeKind.DECLARED;
 
-// Composes the human-readable, fully-typed label a built-in strategy attaches to its
-// io.github.joke.percolate.spi.conversion.Rule (which the debug views show). Type names are reduced to
-// their simple form recursively (generic arguments included); a conversion reads as from→to with the glyph
-// arrow. Best-effort for a debug label — never the basis of a behavioural decision.
+// Composes the human-readable, fully-typed label a built-in strategy attaches to its Rule (which the debug views show).
+// Type names are reduced to their simple form recursively (generic arguments included); a conversion reads as from→to
+// with the glyph arrow. Best-effort for a debug label — never the basis of a behavioural decision.
 @UtilityClass
 public class Labels {
 
