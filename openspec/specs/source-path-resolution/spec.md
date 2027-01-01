@@ -216,7 +216,7 @@ In each built-in strategy, a method without parameters SHALL be a getter only if
 
 #### Scenario: A builder of a class with such a method
 - **WHEN** an abstract class has `String isOpen()` and no field `open`, and its builder has `isOpen(String)` and `open(String)`
-- **THEN** `open` is no property of the class, and completeness does not demand it
+- **THEN** `isOpen` and `open` are two properties of the target, and completeness demands both
 
 #### Scenario: A static getter in the list of properties
 - **WHEN** a class has `static String getDefault()`, and a path names a property that the class does not have

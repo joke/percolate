@@ -59,6 +59,10 @@ Each strategy SHALL resolve the builder type, its setters, and its terminal meth
 - **WHEN** `Page<T>` has `static <T> PageBuilder<T> builder()`, and the target is a `Page<String>`
 - **THEN** the generated code is `Page.<String>builder()…build()`
 
+#### Scenario: A generic class with a builder of Lombok
+- **WHEN** a generic class `Box<T>` of the same compilation has the Lombok annotation `@Builder`, and a mapper maps `Box<A>` to `Box<C>` with a method from `A` to `C`
+- **THEN** the mapper compiles, and the generated code starts with `Box.<C>builder()`, independent of the order of the two annotation processors
+
 #### Scenario: A private builder member declines
 - **WHEN** a candidate builder type, its entry point, or its `build()` method is not accessible from the generated class
 - **THEN** no builder strategy offers an operation for that target
