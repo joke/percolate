@@ -18,6 +18,9 @@ import static io.github.joke.percolate.spi.directive.DirectiveInput.structured;
 import static io.github.joke.percolate.spi.directive.Reversal.dropped;
 import static io.github.joke.percolate.spi.directive.Reversal.refused;
 import static io.github.joke.percolate.spi.directive.Reversal.replacedBy;
+import static io.github.joke.percolate.thirdparty.Subcase.Statement.DROPPED;
+import static io.github.joke.percolate.thirdparty.Subcase.Statement.REFUSED;
+import static io.github.joke.percolate.thirdparty.Subcase.Statement.REPLACED;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Translates @Subcase into branches that the strategy of @MapSubtype reads.
@@ -52,15 +55,13 @@ public final class SubcaseDirectiveReader implements DirectiveReader {
     DirectiveInput stated(final Subcase subcase, final String source, final String target, final Subject subject) {
         final var branch = branch(source, target, subject);
         final var reverse = subcase.reverse();
-        if (reverse == Subcase.Statement.REPLACED) {
+        if (reverse == REPLACED) {
             return branch.withReversal(Optional.of(replacedBy(branch(target, source, subject))));
         }
-        if (reverse == Subcase.Statement.DROPPED) {
+        if (reverse == DROPPED) {
             return branch.withReversal(Optional.of(dropped()));
         }
-        return reverse == Subcase.Statement.REFUSED
-                ? branch.withReversal(Optional.of(refused("", subcase.reason())))
-                : branch;
+        return reverse == REFUSED ? branch.withReversal(Optional.of(refused("", subcase.reason()))) : branch;
     }
 
     @VisibleForTesting
