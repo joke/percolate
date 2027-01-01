@@ -11,8 +11,8 @@ import static lombok.AccessLevel.PRIVATE;
  * input, nothing, or an error. The statement applies to an option and to a branch.
  *
  * <p>Percolate cannot derive an option without such a statement, so the author has to declare it in the reverse method.
- * A branch without a statement is a compile error. A branch that the reverse method declares does not replace the
- * statement.
+ * A reverse of a method with a branch without a statement is a compile error. A branch that the reverse method declares
+ * does not replace the statement of a branch.
  */
 @Value
 @AllArgsConstructor(access = PRIVATE)

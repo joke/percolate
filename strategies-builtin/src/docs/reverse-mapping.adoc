@@ -73,7 +73,7 @@ replaces the derived entry of the same constant.
 
 == What cannot be reversed
 
-These are compile errors. They stand at `@Reverse` and name the declaration of the first method. Declare the property
+These are compile errors. They stand at `@Reverse` and name the first method. Declare the property
 yourself in the reverse method, if the declaration allows it:
 
 * `using`, because percolate cannot reverse a method.
@@ -84,7 +84,8 @@ yourself in the reverse method, if the declaration allows it:
   generic interface. percolate cannot see the constants that go to their target by their name.
 * An option of a third-party annotation that does not state its reverse.
 
-These cannot be reversed at all: `@MapSubtype` and `@MapAll` with `over`. Write such a method yourself.
+These cannot be reversed at all: `@MapSubtype`, `@MapAll` with `over`, and a branch of a third-party annotation that
+does not state its reverse. Write such a method yourself.
 
 [source,java]
 ----
