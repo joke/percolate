@@ -15,14 +15,14 @@ import io.github.joke.percolate.spi.Presence
 import io.github.joke.percolate.spi.RuleStrategy
 import io.github.joke.percolate.spi.Sequence
 import io.github.joke.percolate.spi.TextForm
-import io.github.joke.percolate.spi.builtins.violators.ConversionTouchesGraph
-import io.github.joke.percolate.spi.builtins.violators.ConstructionTouchesGraph
-import io.github.joke.percolate.spi.builtins.violators.AccessorTouchesGraph
-import io.github.joke.percolate.spi.builtins.violators.SequenceTouchesGraph
-import io.github.joke.percolate.spi.builtins.violators.PresenceTouchesGraph
-import io.github.joke.percolate.spi.builtins.violators.TextFormTouchesGraph
-import io.github.joke.percolate.spi.builtins.violators.DirectiveReaderTouchesGraph
-import io.github.joke.percolate.spi.builtins.violators.RuleStrategyTouchesGraph
+import io.github.joke.percolate.builtins.violators.ConversionTouchesGraph
+import io.github.joke.percolate.builtins.violators.ConstructionTouchesGraph
+import io.github.joke.percolate.builtins.violators.AccessorTouchesGraph
+import io.github.joke.percolate.builtins.violators.SequenceTouchesGraph
+import io.github.joke.percolate.builtins.violators.PresenceTouchesGraph
+import io.github.joke.percolate.builtins.violators.TextFormTouchesGraph
+import io.github.joke.percolate.builtins.violators.DirectiveReaderTouchesGraph
+import io.github.joke.percolate.builtins.violators.RuleStrategyTouchesGraph
 import spock.lang.Specification
 import spock.lang.Tag
 

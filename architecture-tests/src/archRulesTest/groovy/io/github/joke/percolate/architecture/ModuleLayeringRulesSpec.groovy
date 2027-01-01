@@ -4,7 +4,7 @@ import com.netflix.nebula.archrules.core.Runner
 import io.github.joke.percolate.AnnotationTouchesSpi
 import io.github.joke.percolate.processor.violators.EngineTouchesStrategy
 import io.github.joke.percolate.spi.SpiTouchesEngine
-import io.github.joke.percolate.spi.builtins.violators.StrategySide
+import io.github.joke.percolate.builtins.violators.StrategySide
 import io.github.joke.percolate.test.violators.HarnessTouchesStrategy
 import spock.lang.Specification
 import spock.lang.Tag

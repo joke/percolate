@@ -19,7 +19,7 @@ final class Packages {
     static final String SPI_TREE = SPI + "..";
     static final String PROCESSOR = ROOT + ".processor..";
     static final String PROCESSOR_INTERNAL = ROOT + ".processor.internal..";
-    static final String BUILTINS = ROOT + ".spi.builtins..";
+    static final String BUILTINS = ROOT + ".builtins..";
     static final String REACTOR = ROOT + ".reactor..";
     static final String REACTOR_BLOCKING = ROOT + ".reactorblocking..";
     static final String TEST_FOUNDATION = ROOT + ".test..";
