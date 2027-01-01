@@ -196,6 +196,11 @@ satisfies both: its result fits each declared result, it accepts each value that
 no checked exception that a declaration does not allow. It is a compile error if no declaration does this, or if the
 declarations have different mapping annotations. In that case, declare the method in the mapper.
 
+It is also a compile error if the declarations have different marks for modifiability, such as `@Unmodifiable` (see
+xref:collections.adoc[Collections]). This applies to the result, to each parameter and to each part of their types, such
+as the inner list in `List<@Unmodifiable List<A>>`. A mark that has no effect, for example at a bean, counts too.
+`@Modifiable` and no mark are equal. Declare the method in the mapper.
+
 Here, `BillingConversions` is a plain interface (not `@Mapper`) with one abstract mapping method
 (`mapLineItem`) and one `default` method:
 

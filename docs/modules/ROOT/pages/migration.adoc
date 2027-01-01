@@ -556,6 +556,11 @@ supertype that declares the source as a type variable
 | one declaration had an effect, or the generated class did not compile
 | a compile error. Declare the method in the mapper
 
+| A method that two supertypes declare with different marks for modifiability, such as `@Unmodifiable` on the result,
+on a parameter or on a type argument in only one of them. A mark that has no effect, for example on a bean, counts too
+| the name of the supertype decided which declaration counted
+| a compile error. Declare the method in the mapper
+
 | A conversion method with a checked exception that the generated code cannot throw
 | the generated class did not compile
 | percolate refuses the mapper. Catch the exception in the method, or declare it on the mapper method
