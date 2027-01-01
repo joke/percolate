@@ -10,6 +10,7 @@ import io.github.joke.percolate.processor.model.ScopeInputOverride;
 import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.processor.nullability.NullnessRelation;
 import io.github.joke.percolate.spi.directive.DirectiveInput;
+import io.github.joke.percolate.spi.directive.Reversal;
 import io.github.joke.percolate.spi.directive.UnmappedLevel;
 import io.github.joke.percolate.spi.directive.UnmappedSide;
 import io.github.joke.percolate.spi.method.ResolvedMethod;
@@ -28,8 +29,10 @@ import javax.lang.model.util.Types;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
+import static java.lang.String.join;
 import static java.util.Comparator.comparing;
 import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
 
@@ -182,17 +185,45 @@ final class SharedSignatures {
 
     @VisibleForTesting
     Stream<String> texts(final Map.Entry<String, List<DirectiveInput>> inputs) {
-        return inputs.getValue().stream()
-                .map(input -> "input " + inputs.getKey() + " " + input.getKey() + " " + input.getValue() + " "
-                        + new TreeMap<>(input.getMembers()));
+        return inputs.getValue().stream().map(input -> "input " + inputs.getKey() + " " + inputText(input));
     }
 
     // The order of the branches decides between unrelated types, so each text has its position.
     @VisibleForTesting
     Stream<String> branchTexts(final List<DirectiveInput> branches) {
-        return range(0, branches.size())
-                .mapToObj(index -> "branch " + index + " " + branches.get(index).getKey() + " "
-                        + new TreeMap<>(branches.get(index).getMembers()));
+        return range(0, branches.size()).mapToObj(index -> "branch " + index + " " + inputText(branches.get(index)));
+    }
+
+    // Everything but the position, which is never equal for two declarations. The texts that a reader chooses are
+    // quoted, so that no such text can look like a different input.
+    @VisibleForTesting
+    String inputText(final DirectiveInput input) {
+        final var members = new TreeMap<>(input.getMembers())
+                .entrySet().stream()
+                        .map(member -> quoted(member.getKey()) + "=" + quoted(member.getValue()))
+                        .collect(joining(", ", "{", "}"));
+        return join(
+                " ",
+                quoted(input.getKey()),
+                input.getValue().map(this::quoted).orElse("-"),
+                members,
+                quoted(input.getSlot()),
+                input.getReversal().map(this::reversalText).orElse("-"));
+    }
+
+    // A later stage reads this statement at only one of the declarations, so it must be equal at all of them. "-" for
+    // no statement differs from the parentheses of a dropped input.
+    @VisibleForTesting
+    String reversalText(final Reversal reversal) {
+        return "(" + reversal.getRefusal().map(this::quoted).orElse("-")
+                + " " + quoted(reversal.getSlot())
+                + " " + reversal.getReplacement().map(this::inputText).orElse("-")
+                + ")";
+    }
+
+    @VisibleForTesting
+    String quoted(final String text) {
+        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
     @VisibleForTesting

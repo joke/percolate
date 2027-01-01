@@ -10,6 +10,7 @@ import io.github.joke.percolate.processor.model.IgnoredPath
 import io.github.joke.percolate.processor.nullability.NullabilityResolver
 import io.github.joke.percolate.processor.nullability.NullnessRelation
 import io.github.joke.percolate.spi.directive.DirectiveInput
+import io.github.joke.percolate.spi.directive.Reversal
 import io.github.joke.percolate.processor.MapperContext
 import io.github.joke.percolate.processor.model.CallableDeclarations
 import io.github.joke.percolate.spi.directive.DirectiveSink
@@ -375,13 +376,14 @@ class SharedSignaturesSpec extends Specification {
         def override = signatures.parameterText(new ScopeInputOverride(parameter, 'n', Visibility.INHERITED), [parameter])
 
         then:
+        1 * signatures.inputText(structured) >> 'i'
         4 * signatures._
         0 * _
 
         expect:
         bind == 'bind [a] [b]'
         ignored == 'ignore target [c]'
-        inputs == ['input t enum Optional.empty {source=A, target=B}']
+        inputs == ['input t i']
         override == 'parameter 0 n INHERITED'
     }
 
@@ -422,11 +424,81 @@ class SharedSignaturesSpec extends Specification {
         1 * readers.callable(ctx, method) >> new CallableDeclarations([], false)
         1 * element.parameters >> []
         1 * signatures.branchTexts { it*.members*.source == ['Z', 'A'] } >> { callRealMethod() }
+        1 * signatures.inputText { it.members.source == 'Z' } >> 'z'
+        1 * signatures.inputText { it.members.source == 'A' } >> 'a'
         1 * signatures._
         0 * _
 
         expect:
-        actual == '[branch 0 b {source=Z, target=T}, branch 1 b {source=A, target=T}] []'
+        actual == '[branch 0 z, branch 1 a] []'
+    }
+
+    def 'an input is written with its slot and its statement, without its position'() {
+        def input = DirectiveInput.structured('enum', [target: 'B', source: 'A'], Mock(Subject))
+                .withSlot('A')
+                .withReversal(Optional.of(Reversal.dropped()))
+
+        when:
+        def actual = signatures.inputText(input)
+
+        then:
+        1 * signatures.reversalText(Reversal.dropped()) >> 'r'
+        6 * signatures.quoted { it in ['source', 'target', 'A', 'B', 'enum'] } >> { String text -> text }
+        1 * signatures._
+        0 * _
+
+        expect:
+        actual == 'enum - {source=A, target=B} A r'
+    }
+
+    def 'a value is written, and an input without a statement says so'() {
+        expect:
+        signatures.inputText(DirectiveInput.scalar('format', 'yy', Mock(Subject))) == '"format" "yy" {} "" -'
+    }
+
+    def 'a statement is written with its reason, its slot and its replacement: #text'() {
+        expect:
+        signatures.reversalText(reversal) == text
+
+        where:
+        reversal                                                                | text
+        Reversal.dropped()                                                      | '(- "" -)'
+        Reversal.refused('s', 'no')                                             | '("no" "s" -)'
+        Reversal.replacedBy(DirectiveInput.scalar('k', 'v', Subjects.none()))   | '(- "" "k" "v" {} "" -)'
+    }
+
+    def 'a text of a reader is quoted: #text'() {
+        expect:
+        signatures.quoted(text) == quoted
+
+        where:
+        text    | quoted
+        ''      | '""'
+        'a b'   | '"a b"'
+        'a"b'   | '"a\\"b"'
+        'a\\b'  | '"a\\\\b"'
+    }
+
+    def 'two inputs are equal only if they say the same: #name'() {
+        expect:
+        (signatures.inputText(first) == signatures.inputText(second)) == equal
+
+        where:
+        name | first | second | equal
+        'the same replacement at another position' |
+                option(Reversal.replacedBy(option('b', Mock(Subject))), Mock(Subject)) |
+                option(Reversal.replacedBy(option('b', Mock(Subject))), Mock(Subject)) | true
+        'both dropped' | option(Reversal.dropped()) | option(Reversal.dropped()) | true
+        'different replacements' |
+                option(Reversal.replacedBy(option('b'))) | option(Reversal.replacedBy(option('c'))) | false
+        'dropped and no statement' |
+                option(Reversal.dropped()) | option('a') | false
+        'different reasons' |
+                option(Reversal.refused('', 'x')) | option(Reversal.refused('', 'y')) | false
+        'a different slot' | option('a') | option('a').withSlot('s') | false
+        'a replacement with a different statement of its own' |
+                option(Reversal.replacedBy(option(Reversal.dropped()))) |
+                option(Reversal.replacedBy(option('a'))) | false
     }
 
     def 'a method that is called only by its name declares it'() {
@@ -478,6 +550,14 @@ class SharedSignaturesSpec extends Specification {
 
         expect:
         actual == '[r] []'
+    }
+
+    private static DirectiveInput option(final String value, final Subject subject = Subjects.none()) {
+        DirectiveInput.scalar('format', value, subject)
+    }
+
+    private static DirectiveInput option(final Reversal reversal, final Subject subject = Subjects.none()) {
+        option('a', subject).withReversal(Optional.of(reversal))
     }
 
     private ResolvedMethod method(final String name) {
