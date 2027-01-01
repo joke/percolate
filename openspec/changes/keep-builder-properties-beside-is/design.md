@@ -45,6 +45,8 @@ flowchart TD
 
 An extra is silent and a property is not. So a wrong "property" costs the author one `@Ignore`, and a wrong "extra" costs a value. The rule thus selects the property in an unclear case.
 
+`ExtraMethods.namesOf` gives the names of one accessor: its name, its property, and the name without `is`. It is a method of its own, so `ExtraMethodsSpec` tests it directly.
+
 *Alternative: `@MapAll` supplies each extra for which the source has an equal name.* This would also help for `tag`, but it reverses a requirement of `equal-name-mapping`, and a mapper without a `@MapAll` would still get no message for `open`. Rejected.
 
 *Alternative: keep the rule and write a warning.* A warning for a mapper that loses a value is less than what percolate promises. Rejected.
