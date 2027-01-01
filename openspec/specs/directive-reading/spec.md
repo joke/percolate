@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method, and the mapper type for a level; they publish bindings, mappings of equal names, directive inputs, named methods, ignored properties, levels for unmapped properties, branches for subtypes, reverse declarations, reversal statements for options and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. For each method that percolate generates or can call, a reader gets a `CallableSink`. Through this sink, it publishes scope inputs and declares that a method is called only by its name. Nine built-in readers (`@Map`/`@MapList`, `@MapAll`/`@MapAllList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Ignore`/`@IgnoreList`, `@Unmapped`, `@Ambient`, `@OnlyByName`, `@Reverse`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
+Defines `DirectiveReader`, the SPI role that translates a user-facing annotation into the engine's neutral vocabulary. Readers are service-loaded in a deterministic order and see a whole mapper method, and the mapper type for a level; they publish bindings, mappings of equal names, directive inputs, named methods, ignored properties, levels for unmapped properties, branches for subtypes, reverse declarations, reversal statements for options and branches, and outright rejections through a `DirectiveSink`, and the discovery stage does nothing but run them and assemble what they declare. For each method that percolate generates or can call, a reader gets a `CallableSink`. Through this sink, it publishes scope inputs and declares that a method is called only by its name. Nine built-in readers (`@Map`/`@MapList`, `@MapAll`/`@MapAllList`, `@MapEnum`/`@MapEnumList`, `@MapSubtype`/`@MapSubtypeList`, `@Ignore`/`@IgnoreList`, `@Unmapped`, `@Ambient`, `@OnlyByName`, `@Reverse`) cover percolate's own vocabulary, which is what makes a third-party annotation a matter of shipping a reader rather than patching the processor. Readers see only explicitly written annotation members — presence is "written", with the empty string a real value — and each annotation's shape rules belong to the reader that owns it. The engine keeps only its own two structural rules: one binding per target path, and a source path rooted at a scope input.
 
 ## Requirements
 
@@ -244,3 +244,27 @@ A reader SHALL be able to declare that a parameter of a method is a named scope 
 #### Scenario: A reader that throws
 - **WHEN** a reader throws for a parameter of a used type
 - **THEN** the compilation fails with an error that names the reader
+
+### Requirement: A reader states what a branch becomes in a reverse
+
+A reader SHALL be able to state for each branch the same as for an option: it is replaced by a different branch in the reverse direction, it is dropped, or it cannot be reversed, with a reason. A reverse of a method with a branch without such a statement SHALL fail.
+
+#### Scenario: A replaced branch
+- **WHEN** the reader of a third-party annotation states a replacement for a branch, and a method is the reverse of the method with this branch
+- **THEN** the reverse method has the replacement as a branch, after its own branches
+
+#### Scenario: A dropped branch
+- **WHEN** a reader states that a branch is dropped
+- **THEN** the reverse method has no branch because of it, and the compilation does not fail because of it
+
+#### Scenario: A reason
+- **WHEN** a reader states that a branch cannot be reversed
+- **THEN** the compilation fails with this reason at the declaration of the reverse
+
+#### Scenario: Several branches with the same reason
+- **WHEN** a method has three branches, and the reader states the same reason for each of them
+- **THEN** the error appears one time
+
+#### Scenario: No statement
+- **WHEN** a branch of a third-party reader has no statement
+- **THEN** the compilation fails, and the error names no annotation for the branch
