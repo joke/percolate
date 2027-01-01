@@ -16,7 +16,7 @@ import io.github.joke.percolate.spi.Refusal
 import io.github.joke.percolate.spi.builtins.Labels
 import io.github.joke.percolate.spi.ResolveCtx
 import io.github.joke.percolate.spi.Subjects
-import io.github.joke.percolate.spi.SwitchStyle
+import io.github.joke.percolate.spi.builtins.SwitchStyle
 import io.github.joke.percolate.spi.Weights
 import io.github.joke.percolate.spi.builtins.test.Goals
 import io.github.joke.percolate.spi.Rule

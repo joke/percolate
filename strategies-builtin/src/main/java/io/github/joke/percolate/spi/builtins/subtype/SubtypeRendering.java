@@ -8,7 +8,7 @@ import java.util.Map;
 import javax.lang.model.type.TypeMirror;
 import org.jetbrains.annotations.VisibleForTesting;
 
-import static io.github.joke.percolate.spi.SwitchStyle.CLASSIC;
+import static io.github.joke.percolate.spi.builtins.SwitchStyle.CLASSIC;
 import static io.github.joke.percolate.spi.builtins.SwitchStyles.configured;
 import static io.github.joke.percolate.spi.builtins.SwitchStyles.level;
 import static io.github.joke.percolate.spi.builtins.SwitchStyles.parse;
