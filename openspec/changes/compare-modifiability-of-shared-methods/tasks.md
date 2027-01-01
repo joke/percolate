@@ -12,8 +12,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 2. Full verification
 
-- [ ] 2.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 2.2 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
+- [x] 2.1 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 2.2 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up
 
