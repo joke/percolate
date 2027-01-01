@@ -321,7 +321,8 @@ public void readCallable(ExecutableElement method, CallableSink sink) {
 ----
 
 A strategy that calls methods reads the result from `MethodCandidate.getParameters()`: the name, the `TypeUse` and, for
-an inherited parameter, the key.
+an inherited parameter, the key. `getUnnamed()` says why the names cannot be used. Percolate refuses a
+`Premise.input` of such a call, so a strategy does not check it.
 
 === The reverse of a declaration
 

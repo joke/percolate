@@ -222,6 +222,10 @@ include::example$conversion/ProfileMapperImpl.java[tag=map,indent=0]
 * The method cannot be the mapper method itself. Two methods that name each other in this way are an error too.
 * The names of a compiled class can be unknown, see
   xref:errors.adoc#_parameter_names_of_compiled_classes[Parameter names of compiled classes].
+* A type can inherit one method from two supertypes. If a parameter without `@Ambient` has different names in them,
+  percolate does not call the method by name. Declare the method in the type that inherits it, with the names that you
+  want. For a type of a library, write an interface that extends it and declares the method, and put this interface into
+  `uses`. All other calls of the method work, because they do not use the names.
 
 === `using` or `@Ambient`
 

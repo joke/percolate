@@ -44,17 +44,31 @@ final class CallableMethodFilter {
                 descriptors.stream().filter(this::isCallable).distinct().collect(toUnmodifiableList());
         final var callable = withoutRepetition(declared);
         // Per candidate: two containers can inherit one method with different parameter types.
+        final var all = callable.stream()
+                .collect(toUnmodifiableMap(identity(), candidate -> declarations(candidate, declared)));
         final var read = callable.stream()
                 .collect(toUnmodifiableMap(
                         identity(),
-                        candidate -> parameters.of(ctx, candidate.getMethod(), declarations(candidate, declared))));
+                        candidate -> parameters.of(ctx, candidate.getMethod(), requireNonNull(all.get(candidate)))));
+        final var unnamed = callable.stream()
+                .collect(toUnmodifiableMap(
+                        identity(),
+                        candidate -> parameters.unnamed(
+                                ctx,
+                                candidate.getReceiver(),
+                                candidate.getMethod(),
+                                requireNonNull(all.get(candidate)))));
         final var named = callable.stream()
                 .map(CandidateDescriptor::getMethod)
                 .distinct()
                 .filter(method -> parameters.isOnlyByName(ctx, method))
                 .collect(toUnmodifiableSet());
         return new IndexCallableMethods(
-                callable, candidate -> requireNonNull(read.get(candidate)), named::contains, types);
+                callable,
+                candidate -> requireNonNull(read.get(candidate)),
+                candidate -> requireNonNull(unnamed.get(candidate)),
+                named::contains,
+                types);
     }
 
     // All declarations of the method of candidate in its container, whether or not they stay candidates.

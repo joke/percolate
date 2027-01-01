@@ -55,7 +55,7 @@ The comparison has its own class, `CalledDeclarations`, which `DiscoverCallableM
 
 ### D2: Different names refuse only a call by name
 
-The reason goes into the new field `MethodCandidate.unnamed`, together with the reason for a class file without names. `CallParameters` creates both, so `ArgumentRefusals` and `CallRules` read one value and do not ask `ParameterNames`. `Input.unnamed` is the same concept for the parameters of the mapper method.
+The reason goes into the new field `MethodCandidate.unnamed`, together with the reason for a class file without names. `CallParameters` creates both, so `ArgumentRefusals` reads one value and does not ask `ParameterNames`. `CallRules.unnamedKey` still asks `ParameterNames`. The field does not say which of the two reasons it has, and different names must not refuse an ambient key that the author wrote. Such a key can be equal to the name in the kept declaration, while a different parameter has different names. `Input.unnamed` is the same concept for the parameters of the mapper method.
 
 The text is `the parameters of 'box(java.lang.String,java.lang.String)' have different names in m.I1 and m.I2. Declare the method in m.Service`. Only the parameters without a key count, because a parameter with a key does not get its value by its name. If one of the declarations comes from a class file without names, that reason has priority: its names are not known, so a comparison has no meaning.
 

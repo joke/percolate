@@ -78,6 +78,18 @@ The declared type is *verified* against the binding wherever a key resolves — 
 itself. Two ambient parameters may share a type as long as their keys differ; a key collision between two
 `@Ambient` parameters of the same method is rejected (see <<Errors>>).
 
+== A method that two supertypes declare
+
+A type can inherit one method that percolate calls from two supertypes. The declarations must then have the same key of
+`@Ambient` at each parameter, and the same xref:conversion-methods.adoc#_only_by_name[`@OnlyByName`]. A difference is a
+compile error, also if no mapping calls the method, because percolate cannot select one declaration.
+
+Declare the method in the type that inherits it. Its declaration then decides. For a type of a library, write an
+interface that extends it and declares the method, and put this interface into `uses`.
+
+A compiled class without parameter names gives `@Ambient` without a key a different key, such as `arg1`. Write the key
+in `@Ambient("...")`, or compile with `-parameters`.
+
 == Inside container and element lambdas
 
 A lambda — the per-element transform behind a collection or other container conversion — sees the same ambient values

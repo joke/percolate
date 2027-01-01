@@ -155,6 +155,6 @@ public class NamedCalls {
 
     @VisibleForTesting
     Arguments arguments(final CallRules callRules) {
-        return new Arguments(new ArgumentRefusals(callRules, parameterNames, suggestions));
+        return new Arguments(new ArgumentRefusals(callRules, suggestions));
     }
 }

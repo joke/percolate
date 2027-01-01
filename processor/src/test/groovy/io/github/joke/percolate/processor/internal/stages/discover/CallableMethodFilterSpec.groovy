@@ -73,10 +73,13 @@ class CallableMethodFilterSpec extends Specification {
         9 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
         1 * parameters.of(ctx, makeHuman, [makeHuman]) >> []
         1 * parameters.isOnlyByName(ctx, makeHuman) >> false
+        1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, makeHuman, [makeHuman]) >> Optional.empty()
         1 * parameters.of(ctx, noArg, [noArg]) >> []
         1 * parameters.isOnlyByName(ctx, noArg) >> false
+        1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, noArg, [noArg]) >> Optional.empty()
         1 * parameters.of(ctx, pair, [pair]) >> []
         1 * parameters.isOnlyByName(ctx, pair) >> false
+        1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, pair, [pair]) >> Optional.empty()
         0 * _
 
         expect:
@@ -107,8 +110,10 @@ class CallableMethodFilterSpec extends Specification {
         4 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
         1 * parameters.of(ctx, makeHuman, [makeHuman]) >> []
         1 * parameters.isOnlyByName(ctx, makeHuman) >> false
+        1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, makeHuman, [makeHuman]) >> Optional.empty()
         1 * parameters.of(ctx, describe, [describe]) >> []
         1 * parameters.isOnlyByName(ctx, describe) >> false
+        1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, describe, [describe]) >> Optional.empty()
         0 * _
 
         expect:
@@ -129,6 +134,7 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.isSame(again, again) >> true
         1 * parameters.of(ctx, again, [declared, again]) >> []
         1 * parameters.isOnlyByName(ctx, again) >> false
+        1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, again, [declared, again]) >> Optional.empty()
         0 * _
     }
 
@@ -151,6 +157,7 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
         1 * parameters.of(ctx, method, [method]) >> []
         1 * parameters.isOnlyByName(ctx, method) >> false
+        1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, method, [method]) >> Optional.empty()
         0 * _
 
         expect:
@@ -181,12 +188,15 @@ class CallableMethodFilterSpec extends Specification {
         2 * signatures.isSame(one, one) >> true
         1 * parameters.of(ctx, { it.is(one) }, [one]) >> [taken]
         1 * parameters.of(ctx, { it.is(two) }, [two]) >> [other]
+        1 * parameters.unnamed(ctx, new FieldReceiver('first', 1), { it.is(one) }, [one]) >> Optional.of('none')
+        1 * parameters.unnamed(ctx, new FieldReceiver('second', 1), { it.is(two) }, [two]) >> Optional.empty()
         1 * parameters.isOnlyByName(ctx, one) >> false
         2 * types.isAssignable(returnType, output) >> true
         0 * _
 
         expect:
         result*.parameters == [[taken], [other]]
+        result*.unnamed == [Optional.of('none'), Optional.empty()]
     }
 
     def 'the declarations of a method are the ones of the same receiver that are the same method'() {
