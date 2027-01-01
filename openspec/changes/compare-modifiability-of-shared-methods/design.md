@@ -63,7 +63,9 @@ A mark without an effect, for example at a bean or at an `ArrayList`, counts too
 
 ### D3: Not for the methods that percolate calls
 
-The comparison is in `declarationOf`, and not in `satisfies`. In `satisfies`, it would also apply to a used type that inherits one method from two interfaces. Both declarations would then be candidates, and the call would be ambiguous. This contradicts the rule that a mark selects no method. The tests with a mark at the parameter, at the result and at a part of the result of such a method gave the same code for both orders of the names, because percolate passes the argument and the result as they are.
+The comparison is in `declarationOf`, and not in `satisfies`. In `satisfies`, it would also apply to a used type that inherits one method from two interfaces. Both declarations would then be candidates, and the call would be ambiguous. This contradicts the rule that a mark selects no method. A mark at the result, or at a part of the result, of such a method gave the same code for both orders of the names in each test.
+
+A mark at a parameter can change the code. This is so where percolate converts the argument: a method that `using` names, or a method with several parameters. For example, a used type inherits `Box box(List<String> titles)` from two interfaces, only one of them marks the parameter as `@Unmodifiable`, and a `Set<String>` feeds it. One order of the names passes `Collections.unmodifiableList(...)` to the method, and the other order passes an `ArrayList`. The mark of a part of a parameter has the same effect on each element. The result of the mapper is the same, but the method can get a list that refuses a change. This change does not alter this behaviour. It is an open point.
 
 ### D4: The text of the error
 
@@ -75,10 +77,14 @@ If the mapping declarations are different too, the author gets only that error f
 
 The compile tests are in `SharedModifiabilityMatrixSpec`, beside `InheritedMethodMatrixSpec`. They need their own annotation types and the text of the error.
 
+### D6: The requirement about one method names the new error
+
+The requirement "One method from two super-types is one method" of `mapper-discovery` says which declaration percolate implements. The change modifies it too, so that it does not contradict the new requirement after the sync.
+
 ## Risks / Trade-offs
 
 - [A mapper that compiles today gets an error, also if the mark has no effect, for example at a bean] → It needs the same method in two supertypes with different marks. The error gives the solution. The migration page names it.
 - [The JDK 17 and JDK 21 compilers hide the annotations on the types of a compiled class. If one interface is compiled and the other one is a source, two equal marks look different] → The solution of the error is the same. Before, the name of the interface decided here too. The manual describes the hidden annotations already.
 - [Two result types can have their type arguments in a different order, so equal marks can have different positions] → Very rare. The result is an error and no wrong code, and the solution is the same.
 - [A wildcard is a part of its own in the position, so `List<? extends @Unmodifiable List<A>>` and `List<@Unmodifiable List<A>>` have different positions for one mark] → Only possible for two result types that differ in a wildcard. The result is an error and no wrong code, and the solution is the same.
-- [A way to call a method where its mark has an effect, which the tests did not find] → The result would then depend on a name, as today. No known case.
+- [A mark at a parameter of a method of a used type can decide if the argument gets a wrapper, and the name of the interface then decides (D3)] → As before this change. Open point.

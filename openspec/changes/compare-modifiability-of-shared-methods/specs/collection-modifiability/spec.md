@@ -4,7 +4,7 @@
 
 ### Requirement: A mark never refuses a mapping
 
-A mark SHALL NOT cause an error or a warning, except for different marks in two super-types (see `mapper-discovery`). It SHALL NOT select or exclude a method. The result of a method of the author SHALL be used as it is, also for a target that is marked as unmodifiable. At the top of a source and a target, a mark at a type that percolate cannot wrap SHALL have no effect. As a part, a mark at an interface or a class with type arguments can lead to a mapping of each element with equal values.
+A mark SHALL NOT cause an error or a warning, except for different marks in two super-types (see `mapper-discovery`). It SHALL NOT select or exclude a method. The result of a method of the author SHALL be used as it is, also for a target that is marked as unmodifiable. A mark at a type that percolate cannot wrap SHALL not wrap it. At the top of a source and a target, such a mark SHALL have no effect. As a part, a mark at an interface or a class with type arguments can lead to a mapping of each element with equal values.
 
 #### Scenario: A method for the pair
 - **WHEN** a mapper has `List<C> all(List<A> a)`, and a `List<A>` feeds an `@Unmodifiable List<C>`

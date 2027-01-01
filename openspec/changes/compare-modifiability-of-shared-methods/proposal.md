@@ -33,7 +33,7 @@ None.
 
 ### Modified Capabilities
 
-- `mapper-discovery`: a new requirement, different marks for modifiability are a conflict of two declarations.
+- `mapper-discovery`: a new requirement, different marks for modifiability are a conflict of two declarations. The requirement about one method from two super-types names this error.
 - `collection-modifiability`: a mark causes no error, except for this conflict.
 
 ## Impact
