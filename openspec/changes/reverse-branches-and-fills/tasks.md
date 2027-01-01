@@ -14,14 +14,14 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 2. The mapping of equal names
 
-- [ ] 2.1 Change the text in `FillReversal` (design D4). Verify with `FillReversalSpec`, with the expected text in `ReverseErrorSpec`, and with a compile test of a reverse for the third-party annotation `Overlay`, whose error does not contain `@MapAll`.
-- [ ] 2.2 Verify with a search that no class with a name that ends in `Reversal` or `Derivation` in `processor` contains the name of an annotation in a text, except for the text about `using` in `BindReversal`, which proposes a `@Map`.
+- [x] 2.1 Change the text in `FillReversal` (design D4). Verify with `FillReversalSpec`, with the expected text in `ReverseErrorSpec`, and with a compile test of a reverse for the third-party annotation `Overlay`, whose error does not contain `@MapAll`.
+- [x] 2.2 Verify with a search that no class with a name that ends in `Reversal` or `Derivation` in `processor` contains the name of an annotation in a text, except for the text about `using` in `BindReversal`, which proposes a `@Map`.
 
 ## 3. Full verification
 
-- [ ] 3.1 Verify with `git diff` against the start of the change that only the two expected texts of the design changed, and no expected generated code.
-- [ ] 3.2 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
-- [ ] 3.3 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
+- [x] 3.1 Verify with `git diff` against the start of the change that only the two expected texts of the design changed, and no expected generated code.
+- [x] 3.2 Run `./gradlew check --no-configuration-cache` and verify that it passes. NEVER continue if there are violations.
+- [x] 3.3 Commit with `/commit-commands:commit`, signed off. Verify with `git log -1` that the sign-off exists.
 
 ## Workflow follow-up
 
