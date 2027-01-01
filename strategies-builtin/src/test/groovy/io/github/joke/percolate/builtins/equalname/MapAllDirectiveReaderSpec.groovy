@@ -1,4 +1,4 @@
-package io.github.joke.percolate.builtins
+package io.github.joke.percolate.builtins.equalname
 
 import com.google.testing.compile.Compilation
 import com.google.testing.compile.Compiler
@@ -68,7 +68,7 @@ class MapAllDirectiveReaderSpec extends Specification {
                 .filter { it instanceof DirectiveReader }
                 .map { it.class.name }
                 .collect(Collectors.toSet())
-                .contains('io.github.joke.percolate.builtins.MapAllDirectiveReader')
+                .contains('io.github.joke.percolate.builtins.equalname.MapAllDirectiveReader')
     }
 
     private Compilation compile(final String declaration) {
