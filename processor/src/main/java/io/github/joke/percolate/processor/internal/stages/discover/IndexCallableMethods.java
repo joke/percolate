@@ -26,6 +26,7 @@ final class IndexCallableMethods implements CallableMethods {
 
     private final List<CandidateDescriptor> candidates;
     private final Function<CandidateDescriptor, List<CallParameter>> parameters;
+    private final Function<CandidateDescriptor, TypeUse> results;
     private final Function<CandidateDescriptor, Optional<String>> unnamed;
     private final Predicate<ResolvedMethod> onlyByName;
     private final Types types;
@@ -49,6 +50,7 @@ final class IndexCallableMethods implements CallableMethods {
                         candidate.getMethod(),
                         candidate.getReceiver(),
                         parameters.apply(candidate),
+                        results.apply(candidate),
                         unnamed.apply(candidate)))
                 .collect(toUnmodifiableList())
                 .stream();

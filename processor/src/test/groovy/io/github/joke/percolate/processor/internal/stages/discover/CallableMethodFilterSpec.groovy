@@ -39,8 +39,9 @@ class CallableMethodFilterSpec extends Specification {
     Types types = Mock()
     SharedSignatures signatures = Mock()
     CallParameters parameters = Mock()
+    CallResults results = Mock()
     MapperContext ctx = Mock()
-    CallableMethodFilter filter = new CallableMethodFilter(types, signatures, parameters)
+    CallableMethodFilter filter = new CallableMethodFilter(types, signatures, parameters, results)
 
     def 'keeps every non-Object method regardless of arity; producing answers the assignable ones with a this-receiver'() {
         def makeHuman = new ResolvedMethod(Mock(ExecutableElement), Mock(TypeMirror), [], [])
@@ -72,12 +73,15 @@ class CallableMethodFilterSpec extends Specification {
         1 * types.isAssignable(irrelevant, output) >> false
         9 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
         1 * parameters.of(ctx, makeHuman, [makeHuman]) >> []
+        1 * results.of(ctx, makeHuman) >> TypeUse.nonNull(Mock(TypeMirror))
         1 * parameters.isOnlyByName(ctx, makeHuman) >> false
         1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, makeHuman, [makeHuman]) >> Optional.empty()
         1 * parameters.of(ctx, noArg, [noArg]) >> []
+        1 * results.of(ctx, noArg) >> TypeUse.nonNull(Mock(TypeMirror))
         1 * parameters.isOnlyByName(ctx, noArg) >> false
         1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, noArg, [noArg]) >> Optional.empty()
         1 * parameters.of(ctx, pair, [pair]) >> []
+        1 * results.of(ctx, pair) >> TypeUse.nonNull(Mock(TypeMirror))
         1 * parameters.isOnlyByName(ctx, pair) >> false
         1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, pair, [pair]) >> Optional.empty()
         0 * _
@@ -109,9 +113,11 @@ class CallableMethodFilterSpec extends Specification {
         1 * types.isAssignable(stringReturn, output) >> true
         4 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
         1 * parameters.of(ctx, makeHuman, [makeHuman]) >> []
+        1 * results.of(ctx, makeHuman) >> TypeUse.nonNull(Mock(TypeMirror))
         1 * parameters.isOnlyByName(ctx, makeHuman) >> false
         1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, makeHuman, [makeHuman]) >> Optional.empty()
         1 * parameters.of(ctx, describe, [describe]) >> []
+        1 * results.of(ctx, describe) >> TypeUse.nonNull(Mock(TypeMirror))
         1 * parameters.isOnlyByName(ctx, describe) >> false
         1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, describe, [describe]) >> Optional.empty()
         0 * _
@@ -133,6 +139,7 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.isSame(again, declared) >> true
         1 * signatures.isSame(again, again) >> true
         1 * parameters.of(ctx, again, [declared, again]) >> []
+        1 * results.of(ctx, again) >> TypeUse.nonNull(Mock(TypeMirror))
         1 * parameters.isOnlyByName(ctx, again) >> false
         1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, again, [declared, again]) >> Optional.empty()
         0 * _
@@ -156,6 +163,7 @@ class CallableMethodFilterSpec extends Specification {
         1 * types.isAssignable(returnType, output) >> true
         1 * signatures.isSame({ it != null }) { it != null } >> { first, second -> first.is(second) }
         1 * parameters.of(ctx, method, [method]) >> []
+        1 * results.of(ctx, method) >> TypeUse.nonNull(Mock(TypeMirror))
         1 * parameters.isOnlyByName(ctx, method) >> false
         1 * parameters.unnamed(ctx, ThisReceiver.INSTANCE, method, [method]) >> Optional.empty()
         0 * _
@@ -174,6 +182,8 @@ class CallableMethodFilterSpec extends Specification {
         def two = new ResolvedMethod(element, returnType, [total], [])
         def taken = new CallParameter('value', TypeUse.nonNull(number), Optional.empty())
         def other = new CallParameter('value', TypeUse.nonNull(total), Optional.empty())
+        def first = TypeUse.nonNull(number)
+        def second = TypeUse.nonNull(total)
 
         when:
         def result = filter.filter(ctx, [used('first', [PUBLIC], true, one), used('second', [PUBLIC], true, two)])
@@ -187,7 +197,9 @@ class CallableMethodFilterSpec extends Specification {
         1 * signatures.satisfyingAll { it[0].is(two) } >> Optional.of(two)
         2 * signatures.isSame(one, one) >> true
         1 * parameters.of(ctx, { it.is(one) }, [one]) >> [taken]
+        1 * results.of(ctx) { it.is(one) } >> first
         1 * parameters.of(ctx, { it.is(two) }, [two]) >> [other]
+        1 * results.of(ctx) { it.is(two) } >> second
         1 * parameters.unnamed(ctx, new FieldReceiver('first', 1), { it.is(one) }, [one]) >> Optional.of('none')
         1 * parameters.unnamed(ctx, new FieldReceiver('second', 1), { it.is(two) }, [two]) >> Optional.empty()
         1 * parameters.isOnlyByName(ctx, one) >> false
@@ -196,6 +208,7 @@ class CallableMethodFilterSpec extends Specification {
 
         expect:
         result*.parameters == [[taken], [other]]
+        result*.result == [first, second]
         result*.unnamed == [Optional.of('none'), Optional.empty()]
     }
 

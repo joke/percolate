@@ -54,7 +54,7 @@ public final class MethodCallBridge implements RuleStrategy {
                 .collect(toUnmodifiableList());
         return found.isEmpty()
                 ? goal.source().stream().map(source -> missing(source, goal.target()))
-                : found.stream().map(candidate -> ruleFor(candidate, false, ctx));
+                : found.stream().map(candidate -> ruleFor(candidate, false));
     }
 
     // No method gives the target. A method that takes the source is the route that the author can add.
@@ -75,7 +75,7 @@ public final class MethodCallBridge implements RuleStrategy {
                 .collect(toUnmodifiableList());
         return usable.isEmpty()
                 ? named.stream().map(candidate -> wrongParameters(name, byName, candidate))
-                : usable.stream().map(candidate -> ruleFor(candidate, byName, ctx));
+                : usable.stream().map(candidate -> ruleFor(candidate, byName));
     }
 
     @VisibleForTesting
@@ -115,14 +115,13 @@ public final class MethodCallBridge implements RuleStrategy {
     }
 
     @VisibleForTesting
-    Rule ruleFor(final MethodCandidate candidate, final boolean byName, final ResolveCtx ctx) {
-        final var method = candidate.getMethod();
+    Rule ruleFor(final MethodCandidate candidate, final boolean byName) {
         final var premises = candidate.getParameters().stream()
                 .map(parameter -> premiseFor(parameter, byName))
                 .collect(toUnmodifiableList());
         return Rule.of(CALL, labelOf(candidate), STEP, renderCodegen(candidate, premises), premises)
                 .calling(candidate)
-                .returning(ctx.typeUse(method.getReturnType(), method.getMethod()));
+                .returning(candidate.getResult());
     }
 
     @VisibleForTesting

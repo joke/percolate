@@ -4,8 +4,8 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 1. The result of a candidate
 
-- [ ] 1.1 Add `result` to `MethodCandidate`, fill it with the `TypeUse` of the kept declaration, and use it in `MethodCallBridge`, `PropertyTypes` and `GapText` (design D3). Verify with their unit specs, and verify that the compile tests pass without a change of the generated code.
-- [ ] 1.2 Update `extending.adoc` and the table for the SPI in `migration.adoc`. Verify with `./gradlew antora --no-configuration-cache`.
+- [x] 1.1 Add `result` to `MethodCandidate`, fill it with the `TypeUse` of the kept declaration, and use it in `MethodCallBridge`, `PropertyTypes` and `GapText` (design D3). Verify with their unit specs, and verify that the compile tests pass without a change of the generated code.
+- [x] 1.2 Update `extending.adoc` and the table for the SPI in `migration.adoc`. Verify with `./gradlew antora --no-configuration-cache`.
 
 ## 2. Different marks
 

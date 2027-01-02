@@ -1092,10 +1092,14 @@ lists each type that changes:
 | `CallableSink.scopeInput(...)` in `DirectiveReader.readCallable`
 
 | `new MethodCandidate(method, receiver)`
-| a `MethodCandidate` also has its parameters and `unnamed`, which is `Optional.empty()` if a call can use the names
+| `new MethodCandidate(method, receiver, parameters, result, unnamed)`. `unnamed` is `Optional.empty()` if a call can
+  use the names of the parameters
 
 | a strategy that reads `@Ambient` at a parameter of a called method
 | `candidate.getParameters()`, with the key of an inherited parameter
+
+| a strategy that reads the result of a called method with `ResolveCtx.typeUse`
+| `candidate.getResult()`
 |===
 
 * `Nullability.UNKNOWN` and `Nullability.join` no longer exist. A type use is always `NULLABLE` or `NON_NULL`. A strategy

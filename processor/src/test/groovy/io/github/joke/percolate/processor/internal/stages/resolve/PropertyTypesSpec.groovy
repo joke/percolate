@@ -365,8 +365,6 @@ class PropertyTypesSpec extends Specification {
         then:
         1 * ctx.callableMethods() >> methods
         1 * methods.named('conv') >> Stream.of(first, second)
-        1 * ctx.typeUse(first.method.returnType, first.method.method) >> type('A')
-        1 * ctx.typeUse(second.method.returnType, second.method.method) >> type('A')
         0 * _
 
         expect:

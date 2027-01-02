@@ -9,7 +9,6 @@ import io.github.joke.percolate.processor.internal.graph.Spot;
 import io.github.joke.percolate.processor.internal.stages.expand.NamedCalls;
 import io.github.joke.percolate.processor.model.Signatures;
 import io.github.joke.percolate.spi.ResolveCtx;
-import io.github.joke.percolate.spi.method.MethodCandidate;
 import io.github.joke.percolate.spi.method.ResolvedMethod;
 import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
@@ -84,15 +83,10 @@ public class GapText {
 
     @VisibleForTesting
     String methods(final MapperContext ctx, final String name) {
-        final var resolveCtx = requireNonNull(ctx.getResolveCtx());
         return requireNonNull(ctx.getCallableMethods())
                 .named(name)
-                .map(MethodCandidate::getMethod)
-                .map(method -> "'" + Signatures.of(method) + "' returns "
-                        + resolveCtx
-                                .typeUse(method.getReturnType(), method.getMethod())
-                                .text()
-                        + typeParameters(method))
+                .map(candidate -> "'" + Signatures.of(candidate.getMethod()) + "' returns "
+                        + candidate.getResult().text() + typeParameters(candidate.getMethod()))
                 .sorted()
                 .collect(joining(" and "));
     }
