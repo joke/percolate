@@ -93,6 +93,16 @@ Lombok adds members to classes that exist already. Therefore, if Lombok runs and
 annotation of Lombok, percolate generates its mappers only after Lombok added all members. The generated code and the
 errors are the same in both orders.
 
+There are two limits. Both occur only if a processor other than Lombok generates mappers or classes with annotations of
+Lombok. A member that Lombok adds can then be missing when percolate reads the class. A property can stay without a value
+and without a message, or a different source can supply it:
+
+* A different processor generates all mappers of the compilation, and a class of your source has a field with
+  `@Delegate`. Put Lombok before percolate on the processor path.
+* A different processor generates a class with annotations of Lombok, and it does this after two or more rounds in which
+  other classes were generated. The order of the processors does not always prevent this. Put the generated classes into
+  a module of their own.
+
 === A processor that generates classes
 
 You can use a class that a different processor generates in a mapper. Percolate waits until the class exists, and no

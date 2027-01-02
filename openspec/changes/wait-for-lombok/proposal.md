@@ -21,7 +21,7 @@ Both cases were run with Lombok 1.18.46 and JDK 25. Such a silent wrong result m
 ## What Changes
 
 - If Lombok runs in the compilation and a class of the compilation uses it, percolate generates its mappers only after Lombok is done.
-- The order of percolate and Lombok on the processor path has no effect on the result.
+- The order of percolate and Lombok on the processor path has no effect on the result. Two rare cases, in which another processor generates mappers or Lombok classes, are documented limits.
 - The manual no longer says to put Lombok first.
 - The specification of the rounds says again what the code does. It still describes an older version, in which percolate gave a mapper without a solution back to its base class.
 

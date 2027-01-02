@@ -4,7 +4,7 @@
 
 ### Requirement: Percolate waits until Lombok is done
 
-If Lombok runs in a compilation, and a class of this compilation has an annotation of Lombok, percolate SHALL read the classes of the mappers only after Lombok has added all members. The order of percolate and Lombok on the processor path SHALL have no effect on the generated code and on the errors.
+If Lombok runs in a compilation, and a class of this compilation has an annotation of Lombok, percolate SHALL read the classes of the mappers only after Lombok has added all members. The order of percolate and Lombok on the processor path SHALL have no effect on the generated code and on the errors. The requirement "The wait for Lombok has two limits" names the exceptions.
 
 #### Scenario: A setter of Lombok beside a handwritten one
 - **WHEN** a target has a handwritten `setName` and a field `surname` with `@Setter`, and a method has one `@MapAll` for a source with both properties
@@ -25,6 +25,18 @@ If Lombok runs in a compilation, and a class of this compilation has an annotati
 #### Scenario: A wrong declaration
 - **WHEN** a mapper of a Lombok class has a source that does not exist
 - **THEN** the error is reported one time
+
+### Requirement: The wait for Lombok has two limits
+
+Percolate does not always wait long enough if a processor other than Lombok generates mappers or Lombok classes. It sees no round before the first `@Mapper`, and it cannot know how many rounds Lombok needs for a class that is generated after several rounds with new classes. In these two cases, a member of Lombok can be missing without a message. The user manual SHALL name both cases.
+
+#### Scenario: Only generated mappers
+- **WHEN** a different processor generates the only mappers of a compilation, a class of the source has a `@Delegate` field, and percolate is before Lombok on the processor path
+- **THEN** percolate can read the class without the members of the delegate, and the manual names this case
+
+#### Scenario: A Lombok class after several generated classes
+- **WHEN** a different processor generates a class with annotations of Lombok after two or more rounds with new classes
+- **THEN** a member that Lombok adds to this class can be missing, and the manual names this case
 
 ### Requirement: A generated mapper is visible to other processors
 
