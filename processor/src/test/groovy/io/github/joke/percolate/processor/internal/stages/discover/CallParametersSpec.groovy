@@ -20,6 +20,7 @@ import javax.lang.model.element.ExecutableElement
 import javax.lang.model.element.Name
 import javax.lang.model.element.TypeElement
 import javax.lang.model.element.VariableElement
+import javax.lang.model.type.TypeKind
 import javax.lang.model.type.TypeMirror
 
 import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE
@@ -139,6 +140,56 @@ class CallParametersSpec extends Specification {
 
         expect:
         parameters.agreed(kept, [kept, marked(UNMODIFIABLE)]).modifiabilities() == [UNMODIFIABLE, MODIFIABLE, MODIFIABLE]
+    }
+
+    def 'the bound of a wildcard is compared with a type argument that is no wildcard'() {
+        TypeMirror wildcard = Mock()
+        TypeMirror declared = Mock()
+        def kept = TypeUse.nonNull(declared)
+        def bound = TypeUse.nonNull(declared)
+
+        when:
+        def result = parameters.comparable(kept, TypeUse.nonNull(wildcard, bound))
+
+        then:
+        1 * wildcard.kind >> TypeKind.WILDCARD
+        1 * declared.kind >> TypeKind.DECLARED
+        0 * _
+
+        expect:
+        result.is(bound)
+    }
+
+    def 'a wildcard is compared as it is if the kept part is a wildcard, too'() {
+        TypeMirror wildcard = Mock()
+        def part = TypeUse.nonNull(wildcard, TypeUse.nonNull(Mock(TypeMirror)))
+
+        when:
+        def result = parameters.comparable(TypeUse.nonNull(wildcard), part)
+
+        then:
+        1 * wildcard.kind >> TypeKind.WILDCARD
+        0 * _
+
+        expect:
+        result.is(part)
+    }
+
+    def 'a wildcard without a bound is compared as it is'() {
+        TypeMirror wildcard = Mock()
+        TypeMirror declared = Mock()
+        def part = TypeUse.nonNull(wildcard)
+
+        when:
+        def result = parameters.comparable(TypeUse.nonNull(declared), part)
+
+        then:
+        1 * wildcard.kind >> TypeKind.WILDCARD
+        1 * declared.kind >> TypeKind.DECLARED
+        0 * _
+
+        expect:
+        result.is(part)
     }
 
     def 'the type of a parameter is resolved with its nullness'() {
