@@ -12,13 +12,13 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.util.Elements;
 import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
+import org.jspecify.annotations.Nullable;
 
 import static com.google.auto.common.SuperficialValidation.validateElement;
 import static java.util.Objects.requireNonNull;
@@ -38,8 +38,8 @@ import static java.util.stream.Collectors.toUnmodifiableList;
 // ends is run one last time by PercolateProcessor.postRound, which emits what it records (the Step itself is not
 // invoked at processingOver). So each error has the position of the declaration in the round that reports it.
 //
-// The only cross-round state is .pending, which holds fully-qualified names only — never elements, annotations or
-// types, which go stale across rounds.
+// The only cross-round state is .pending, which holds the names of modules and types only. Elements, annotations and
+// types go stale across rounds, so it holds none of them.
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 final class MapperStep implements Step {
@@ -57,12 +57,12 @@ final class MapperStep implements Step {
 
     private final LombokRounds lombokRounds;
 
-    // The mappers that are not consumed yet, by qualified name.
-    private final Set<String> pending = new LinkedHashSet<>();
+    // The mappers that are not consumed yet.
+    private final Set<MapperName> pending = new LinkedHashSet<>();
 
-    // The classes that each mapper read and that the end of the round still has to check, by qualified name.
+    // The classes that each mapper read and that the end of the round still has to check.
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
-    private final Map<String, Set<String>> unchecked = new LinkedHashMap<>();
+    private final Map<MapperName, Set<String>> unchecked = new LinkedHashMap<>();
 
     @Override
     public Set<String> annotations() {
@@ -76,16 +76,35 @@ final class MapperStep implements Step {
         elementsByAnnotation.get(MAPPER_FQN).stream()
                 .filter(TypeElement.class::isInstance)
                 .map(TypeElement.class::cast)
-                .forEach(type -> pending.add(type.getQualifiedName().toString()));
+                .forEach(type -> pending.add(nameOf(type)));
         return ImmutableSet.of();
+    }
+
+    @VisibleForTesting
+    MapperName nameOf(final TypeElement type) {
+        final var module = elements.getModuleOf(type);
+        return new MapperName(
+                module == null ? "" : module.getQualifiedName().toString(),
+                type.getQualifiedName().toString());
+    }
+
+    // The type of a mapper in the current round. A lookup by the name of the type alone gives nothing if two modules
+    // have this name.
+    @VisibleForTesting
+    @Nullable
+    TypeElement resolve(final MapperName name) {
+        if (name.getModule().isEmpty()) {
+            return elements.getTypeElement(name.getType());
+        }
+        return elements.getTypeElement(requireNonNull(elements.getModuleElement(name.getModule())), name.getType());
     }
 
     // Runs the pipeline for one mapper. It stays pending for a later round if it recorded at least one error and every
     // recorded error is transient (design D14). Consuming it (whether realised, scarred, or warning-only) flushes every
     // collected diagnostic immediately.
     @VisibleForTesting
-    void processMapper(final TypeElement mapperType) {
-        final var ctx = run(mapperType);
+    void processMapper(final MapperName name, final TypeElement mapperType) {
+        final var ctx = run(name, mapperType);
         final var errors = ctx.getDiagnostics().stream()
                 .filter(diagnostic -> diagnostic.getSeverity() == Diagnostic.Severity.ERROR)
                 .collect(toUnmodifiableList());
@@ -93,14 +112,14 @@ final class MapperStep implements Step {
         if (!errors.isEmpty() && errors.stream().noneMatch(Diagnostic::isPermanent)) {
             return;
         }
-        pending.remove(mapperType.getQualifiedName().toString());
+        pending.remove(name);
         emit(mapperType, ctx);
     }
 
     @VisibleForTesting
-    MapperContext run(final TypeElement mapperType) {
+    MapperContext run(final MapperName name, final TypeElement mapperType) {
         final var ctx = pipeline.process(mapperType);
-        unchecked.put(mapperType.getQualifiedName().toString(), ctx.getReadClasses());
+        unchecked.put(name, ctx.getReadClasses());
         return ctx;
     }
 
@@ -113,10 +132,15 @@ final class MapperStep implements Step {
     // Runs each pending mapper whose types are complete.
     @VisibleForTesting
     void runPending() {
-        List.copyOf(pending).stream()
-                .map(elements::getTypeElement)
-                .filter(type -> type != null && isComplete(type))
-                .forEach(this::processMapper);
+        List.copyOf(pending).forEach(this::runIfComplete);
+    }
+
+    @VisibleForTesting
+    void runIfComplete(final MapperName name) {
+        final var type = resolve(name);
+        if (type != null && isComplete(type)) {
+            processMapper(name, type);
+        }
     }
 
     @VisibleForTesting
@@ -134,16 +158,16 @@ final class MapperStep implements Step {
             runPending();
         }
         final var finished = unchecked.keySet().stream()
-                .filter(fqn -> !pending.contains(fqn))
+                .filter(name -> !pending.contains(name))
                 .collect(toUnmodifiableList());
         finished.forEach(this::checkReadClasses);
     }
 
-    // Emits one error for each class of the mapper fqn whose annotations the compiler hides.
+    // Emits one error for each class of the mapper whose annotations the compiler hides.
     @VisibleForTesting
-    void checkReadClasses(final String fqn) {
-        final var errors = hiddenAnnotationCheck.errors(requireNonNull(unchecked.remove(fqn)), sourceTypes.names());
-        final var location = errors.isEmpty() ? null : elements.getTypeElement(fqn);
+    void checkReadClasses(final MapperName name) {
+        final var errors = hiddenAnnotationCheck.errors(requireNonNull(unchecked.remove(name)), sourceTypes.names());
+        final var location = errors.isEmpty() ? null : resolve(name);
         if (location != null) {
             diagnosticEmitter.flush(location, errors);
         }
@@ -154,7 +178,15 @@ final class MapperStep implements Step {
     // BasicAnnotationProcessor does not invoke a Step at processingOver.
     @VisibleForTesting
     void flushDeferredDiagnostics() {
-        pending.stream().map(elements::getTypeElement).filter(Objects::nonNull).forEach(type -> emit(type, run(type)));
+        pending.forEach(this::runLast);
         pending.clear();
+    }
+
+    @VisibleForTesting
+    void runLast(final MapperName name) {
+        final var type = resolve(name);
+        if (type != null) {
+            emit(type, run(name, type));
+        }
     }
 }
