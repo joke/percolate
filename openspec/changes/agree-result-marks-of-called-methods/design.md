@@ -50,6 +50,11 @@ The result is a source, so a part without a mark is not the careful answer. Perc
 
 The result types can be different, for example `Collection<List<A>>` and `List<List<A>>`. The parts are compared by their position. If another declaration has no part at a position, it has no mark there. In rare cases, two types have their type arguments in a different order. The result is then an unnecessary copy and no wrong value.
 
+A result can be narrower than another declaration of the method, such as `Set<List<A>>` beside
+`Collection<? extends List<A>>`. The type argument is then one level deeper in the declaration with the wildcard, because
+the bound is the part of a wildcard. Percolate compares the type argument with the bound, as `TypeUse.partsAgree` does.
+Without this, equal marks of the two declarations cause a copy.
+
 ### D3: `MethodCandidate.result`
 
 `MethodCandidate` gets the field `TypeUse result`. `MethodCallBridge` gives it to `Rule.returning`. `PropertyTypes` and `GapText` use it too, so that there is one answer. The nullness is the one of the kept declaration, as today.

@@ -27,6 +27,34 @@ class CalledModifiabilityMatrixSpec extends Specification {
 
     private static final String NESTED_SET = 'new HashSet<>(Set.of(new ArrayList<>(List.of("a"))))'
 
+    private static final Map<String, Object> PARTS = [
+            'an inner list in an Optional'    : [
+                    results: ['Optional<Set<@Unmodifiable List<String>>>', 'Optional<Set<List<String>>>'],
+                    value  : "Optional.of(${NESTED_SET})".toString(),
+                    target : 'Optional<List<@Unmodifiable List<String>>>',
+                    change : 'rows.orElseThrow().get(0)'],
+            'an inner list of a nullable list': [
+                    results: ['@Nullable Set<@Unmodifiable List<String>>', '@Nullable Set<List<String>>'],
+                    value  : NESTED_SET,
+                    target : '@Nullable List<@Unmodifiable List<String>>',
+                    change : 'rows.get(0)'],
+            'a view of an inner list'         : [
+                    results: ['Set<@Unmodifiable List<String>>', 'Set<@UnmodifiableView List<String>>'],
+                    value  : NESTED_SET,
+                    target : 'List<@Unmodifiable List<String>>',
+                    change : 'rows.get(0)'],
+            'a list at the second depth'      : [
+                    results: ['Set<List<@Unmodifiable List<String>>>', 'Set<List<List<String>>>'],
+                    value  : 'new HashSet<>(Set.of(List.of(new ArrayList<>(List.of("a")))))',
+                    target : 'List<List<@Unmodifiable List<String>>>',
+                    change : 'rows.get(0).get(0)'],
+            'a value of a map'                : [
+                    results: ['java.util.Map<String, @Unmodifiable List<String>>',
+                              'java.util.Map<String, List<String>>'],
+                    value  : 'new HashMap<>(java.util.Map.of("k", new ArrayList<>(List.of("a"))))',
+                    target : 'SortedMap<String, @Unmodifiable List<String>>',
+                    change : 'rows.get("k")']]
+
     private static final String CHANGE = 'list.add("b"); return new Box(list.size());'
 
     private static final String CHANGE_PART = 'list.get(0).add("b"); return new Box(list.get(0).size());'
@@ -172,6 +200,55 @@ class CalledModifiabilityMatrixSpec extends Specification {
         run(usedResult(type, 'Set<@Unmodifiable List<String>>', NESTED_SET, other, 'Set<@Immutable List<String>>',
                 'List<@Unmodifiable List<String>>', 'rows.get(0).add("b");'), 'new Source(new Box(1))') ==
                 'Dto[rows=[[a, b]]]'
+
+        where:
+        type    | other
+        'Alpha' | 'Beta'
+        'Beta'  | 'Alpha'
+    }
+
+    def 'a different mark at #shape gives a copy: class #type #ofClass, interface #other #ofInterface'() {
+        expect:
+        run(usedResult(type, ofClass, value, other, ofInterface, target, "${change}.add(\"b\");"),
+                'new Source(new Box(1))') == 'throws UnsupportedOperationException'
+
+        where:
+        [shape, type, reversed] << [
+                ['an inner list in an Optional', 'an inner list of a nullable list', 'a view of an inner list',
+                 'a list at the second depth', 'a value of a map'],
+                ['Alpha', 'Beta'],
+                [false, true]].combinations()
+        other = type == 'Alpha' ? 'Beta' : 'Alpha'
+        marks = PARTS[shape]
+        ofClass = marks.results[reversed ? 1 : 0]
+        ofInterface = marks.results[reversed ? 0 : 1]
+        value = marks.value
+        target = marks.target
+        change = marks.change
+    }
+
+    // The method can give a list that can be changed, and the target gets this object with its inner lists.
+    def 'a result with the type of the target is used as it is: class #type #ofClass, interface #other #ofInterface'() {
+        expect:
+        run(usedResult(type, ofClass, 'new ArrayList<>(List.of(new ArrayList<>(List.of("a"))))', other, ofInterface,
+                'List<@Unmodifiable List<String>>', 'rows.get(0).add("b");'), 'new Source(new Box(1))') ==
+                'Dto[rows=[[a, b]]]'
+
+        where:
+        type    | other   | ofClass                            | ofInterface
+        'Alpha' | 'Beta'  | 'List<@Unmodifiable List<String>>' | 'List<List<String>>'
+        'Beta'  | 'Alpha' | 'List<@Unmodifiable List<String>>' | 'List<List<String>>'
+        'Alpha' | 'Beta'  | 'List<List<String>>'               | 'List<@Unmodifiable List<String>>'
+        'Beta'  | 'Alpha' | 'List<List<String>>'               | 'List<@Unmodifiable List<String>>'
+    }
+
+    // The interface writes a wildcard around the inner list, so its type arguments are one level deeper. A copy would
+    // refuse the change.
+    def 'equal marks beside a wildcard pass the inner list on: class #type, interface #other'() {
+        expect:
+        run(usedResult(type, 'Set<@Unmodifiable List<String>>', NESTED_SET, other,
+                'Collection<? extends @Unmodifiable List<String>>', 'List<@Unmodifiable List<String>>',
+                'rows.get(0).add("b");'), 'new Source(new Box(1))') == 'Dto[rows=[[a, b]]]'
 
         where:
         type    | other

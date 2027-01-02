@@ -25,6 +25,7 @@ import static io.github.joke.percolate.spi.type.Modifiability.MODIFIABLE;
 import static java.util.stream.Collectors.joining;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.IntStream.range;
+import static javax.lang.model.type.TypeKind.WILDCARD;
 
 // Describes the parameters of a method that percolate can call (design D5 of change
 // move-shared-decisions-into-engine), so that no strategy reads an annotation of a parameter.
@@ -175,8 +176,19 @@ class CallParameters {
     List<TypeUse> parts(final TypeUse kept, final List<TypeUse> declared, final int index) {
         final var unwritten = new TypeUse(kept.getType(), kept.getNullness(), List.of());
         return declared.stream()
-                .map(use -> index < use.getArguments().size() ? use.argument(index) : unwritten)
+                .map(use -> index < use.getArguments().size() ? comparable(kept, use.argument(index)) : unwritten)
                 .collect(toUnmodifiableList());
+    }
+
+    // A result can be narrower than another one that has ? extends B at the part. The type that the kept declaration
+    // writes there is then compared with B, and not with the wildcard, which cannot have a mark.
+    @VisibleForTesting
+    TypeUse comparable(final TypeUse kept, final TypeUse part) {
+        return Optional.of(part)
+                .filter(written -> kept.getType().getKind() != WILDCARD
+                        && written.getType().getKind() == WILDCARD)
+                .flatMap(written -> written.getArguments().stream().findFirst())
+                .orElse(part);
     }
 
     @VisibleForTesting
