@@ -10,7 +10,7 @@ These facts come from experiments with Lombok 1.18.46 and 1.18.48 on JDK 25, wit
 |---|---|
 | After each round with new classes, Lombok forces at least two more rounds, also if no class uses Lombok | percolate can wait without a round of its own |
 | For classes of the first round: in the first of these two rounds, all members exist, except those of `@Delegate`. In the second one, those also exist | two rounds are necessary |
-| For a class that another processor generates, Lombok can need longer, see "Generated Lombok classes" below | two rounds are not always sufficient |
+| For a class that another processor generates, Lombok can need longer, see "Open after verify" below | two rounds are not always sufficient |
 | A file that is written in the second round causes a new round, and after it Lombok forces two again | the generated mapper is not late |
 | The annotations of Lombok stay visible after Lombok has processed them | they do not show that Lombok is done |
 | Lombok has a flag that says that it runs. It is static, and it is not set in the first round if percolate is first | it cannot be used |
@@ -130,23 +130,35 @@ Percolate could compare the classes that a mapper read with their state in a lat
 - `LombokRounds` has a written constructor, because Lombok does not copy `@Named`. Its one call is `isDone`. It records a use of Lombok only if the processor of Lombok is there.
 - The fake `TypeElement` of the unit tests answers `accept`, so that the check for a complete type takes it as complete.
 
-## Generated Lombok classes
+## Open after verify
 
-Verify measured, with Lombok 1.18.46 and JDK 25, when the members of a generated Lombok class exist. Lombok forces 2 to 5 rounds without new classes after it. The number depends on all earlier rounds with new classes, and percolate cannot know it. The members of `@Delegate` exist only at the start of the last of these rounds. With two rounds of wait, percolate lost a setter of `@Setter` without a message if the class came after two other generating rounds, and a `@Delegate` getter if it came after the first round. With the third round of D1, the tried cases give this result:
+The user has to decide both points. Until then the requirement "Percolate waits until Lombok is done" is not met in these cases, and the manual claims more than percolate does.
 
-| Rounds of generation before the Lombok class | Result |
+### Percolate does not see the rounds before the first mapper
+
+javac calls a processor for the first time in the first round with an annotation that the processor declares. `MapperStep` declares only `@Mapper`. If a different processor generates the only mappers, percolate never gets the classes of the earlier rounds. It does not know that a class uses Lombok, and it does not wait.
+
+Reproduced with Lombok 1.18.46 and JDK 25: a class of the source has a `@Delegate` field, and a processor generates the mapper. With percolate first, two `@MapAll` supply the property, and percolate takes the other source without a message. The same gap stops the rule for the third round, if generating rounds come before the first `@Mapper` or Lombok class.
+
+`BasicAnnotationProcessor.getSupportedAnnotationTypes` is final. So a correction changes what a step declares, against the requirements "MapperStep" and "PercolateProcessor". A proposal: if the processor of Lombok is there, a step declares also `lombok.*`. A temporary build with it reported the error in the reproduced case in both orders. With `*` instead, percolate also sees the generating rounds without Lombok classes.
+
+### Generated Lombok classes
+
+Lombok forces 2 to 5 rounds without new classes after a generated Lombok class. The number depends on all earlier rounds with new classes, and percolate cannot know it. The members of `@Delegate` exist only at the start of the last of these rounds. With two rounds of wait, percolate lost a setter of `@Setter` without a message if the class came after two other generating rounds. With the third round of D1, and a mapper in the source:
+
+| Rounds of generation before the Lombok class | Result in the tried sequences |
 |---|---|
 | none, or one in the round directly before | correct |
 | at most four, class without `@Delegate` | correct |
 | two or more, class with `@Delegate`, percolate first | in some sequences a delegated member is missing |
 | five or more | a member of Lombok can be missing, in some sequences in both orders |
 
-**Open, the user has to decide.** The last two rows are a wider limit than the one under "Risks". To remove them, percolate can generate in the last round as soon as a generated class uses Lombok (D6). This is always correct, but it gives a compiler warning about a late file in such a build, against the requirement "A generated mapper is visible to other processors".
+The last two rows are a wider limit than the one that was accepted before verify ("in the round after another generated class"). To remove them, percolate can generate in the last round as soon as a generated class uses Lombok (D6). This is always correct, but it gives a compiler warning about a late file in such a build, against the requirement "A generated mapper is visible to other processors".
 
 ## Risks / Trade-offs
 
 - [A new version of Lombok forces fewer or more rounds] → Fewer rounds: the mappers are generated in the last round (D6), with a compiler warning. More rounds: a member can be missing. The compile tests find both when the version of Lombok changes.
-- [A different processor generates a class with `@Delegate` after other generating rounds] → See "Generated Lombok classes". A class that is generated in the round after one other generated class is correct with the third round of D1. The manual does not name the remaining cases.
+- [A different processor generates a class with `@Delegate` after other generating rounds] → See "Open after verify". A class that is generated in the round after one other generated class is correct with the third round of D1. The manual does not name the remaining cases.
 - [A list of processors without Lombok, but with Lombok on the path] → Mappers of Lombok classes are generated in the last round (D6). The Lombok classes themselves are incomplete then, so such a build usually fails in any case.
 - [Percolate reports its errors two rounds later] → The author does not see the rounds. The set of errors is smaller, because percolate does not report an error about an incomplete class.
 - [Old versions of Lombok and other JDKs were not tried] → The rule uses only the forced rounds. The tests run with the version of the repository.
