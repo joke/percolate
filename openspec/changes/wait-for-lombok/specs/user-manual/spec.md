@@ -32,6 +32,10 @@ The user manual SHALL have a section about other annotation processors. It SHALL
 - **WHEN** a reader uses Lombok and percolate in one module
 - **THEN** the section says that no order and no additional artifact is necessary
 
+#### Scenario: The limits of the wait for Lombok
+- **WHEN** a reader has a processor that generates mappers or classes with annotations of Lombok
+- **THEN** the section names the two cases in which a member of Lombok can be missing without a message, and a solution for each
+
 #### Scenario: A different processor that changes classes
 - **WHEN** a reader uses a processor other than Lombok that adds members to an existing class
 - **THEN** the section says that percolate does not wait for it, what can occur, and that this processor must be before percolate on the processor path

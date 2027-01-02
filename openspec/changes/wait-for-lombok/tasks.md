@@ -19,6 +19,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 ## 3. The manual
 
 - [x] 3.1 Add the section about other processors to `getting-started.adoc`, and replace the advice about the order in `merging-changes.adoc`, `map-all-annotation.adoc` and `unmapped-properties.adoc` (design D7). Verify with `./gradlew antora --no-configuration-cache`, and verify that no page asks for an order of Lombok.
+- [x] 3.2 Name the two limits of D9 in the section about Lombok in `getting-started.adoc`. Verify with `./gradlew antora --no-configuration-cache`.
 
 ## 4. Full verification
 
