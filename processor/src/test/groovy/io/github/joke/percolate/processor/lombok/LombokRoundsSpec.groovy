@@ -59,6 +59,39 @@ class LombokRoundsSpec extends Specification {
         rounds.isDone([] as Set)
     }
 
+    def 'a Lombok class directly after a round with new classes waits one round more'() {
+        def rounds = new LombokRounds(true)
+
+        expect:
+        rounds.isDone([element([])] as Set)
+        !rounds.isDone([element(['lombok.Value'])] as Set)
+        !rounds.isDone([] as Set)
+        !rounds.isDone([] as Set)
+        rounds.isDone([] as Set)
+    }
+
+    def 'a Lombok class after a round without new classes waits for two rounds'() {
+        def rounds = new LombokRounds(true)
+
+        expect:
+        rounds.isDone([element([])] as Set)
+        rounds.isDone([] as Set)
+        !rounds.isDone([element(['lombok.Value'])] as Set)
+        !rounds.isDone([] as Set)
+        rounds.isDone([] as Set)
+    }
+
+    def 'a later class does not shorten the wait for an earlier one'() {
+        def rounds = new LombokRounds(true)
+
+        expect:
+        rounds.isDone([element([])] as Set)
+        !rounds.isDone([element(['lombok.Value'])] as Set)
+        !rounds.isDone([element([])] as Set)
+        !rounds.isDone([] as Set)
+        rounds.isDone([] as Set)
+    }
+
     def 'an annotation of Lombok at #place is found'() {
         def rounds = new LombokRounds(true)
 
