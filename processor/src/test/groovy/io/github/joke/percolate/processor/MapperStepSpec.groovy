@@ -9,6 +9,7 @@ import spock.lang.Specification
 import spock.lang.Subject
 import spock.lang.Tag
 
+import javax.lang.model.element.ModuleElement
 import javax.lang.model.element.TypeElement
 import javax.lang.model.type.TypeMirror
 import javax.lang.model.util.Elements
@@ -29,6 +30,7 @@ class MapperStepSpec extends Specification {
 
     static final String MAPPER_FQN = 'io.github.joke.percolate.Mapper'
     static final String PERSON_MAPPER_FQN = 'test.PersonMapper'
+    static final MapperName PERSON_MAPPER = new MapperName('', PERSON_MAPPER_FQN)
 
     Pipeline pipeline = Mock()
     DiagnosticEmitter diagnosticEmitter = Mock()
@@ -59,11 +61,12 @@ class MapperStepSpec extends Specification {
         def deferred = step.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
 
         then:
+        1 * elements.getModuleOf(mapper)
         0 * _
 
         expect:
         deferred == [] as Set
-        step.pending == [PERSON_MAPPER_FQN] as Set
+        step.pending == [PERSON_MAPPER] as Set
     }
 
     def 'process ignores an element that is not a type element'() {
@@ -90,6 +93,7 @@ class MapperStepSpec extends Specification {
         step.flushDeferredDiagnostics()
 
         then:
+        1 * elements.getModuleOf(mapper)
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         1 * pipeline.process(mapper) >> ctx
         1 * graphDumpWriter.write(mapper, [:]) >> []
@@ -107,7 +111,7 @@ class MapperStepSpec extends Specification {
         ctx.report(diagnostic)
 
         when:
-        step.processMapper(mapper)
+        step.processMapper(PERSON_MAPPER, mapper)
 
         then:
         1 * pipeline.process(mapper) >> ctx
@@ -136,12 +140,13 @@ class MapperStepSpec extends Specification {
         step.endRound([] as Set)
 
         then:
+        1 * elements.getModuleOf(mapper)
         3 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         3 * pipeline.process(mapper) >> unsatisfied
         0 * _
 
         expect:
-        step.pending == [PERSON_MAPPER_FQN] as Set
+        step.pending == [PERSON_MAPPER] as Set
     }
 
     def 'no mapper runs at the end of a round while Lombok is not done'() {
@@ -155,11 +160,12 @@ class MapperStepSpec extends Specification {
         waitingStep.endRound([mapper] as Set)
 
         then:
+        1 * elements.getModuleOf(mapper)
         1 * waiting.isDone([mapper] as Set) >> false
         0 * _
 
         expect:
-        waitingStep.pending == [PERSON_MAPPER_FQN] as Set
+        waitingStep.pending == [PERSON_MAPPER] as Set
     }
 
     def 'flushDeferredDiagnostics runs each pending mapper one last time and flushes what it records then'() {
@@ -173,6 +179,7 @@ class MapperStepSpec extends Specification {
         step.flushDeferredDiagnostics()
 
         then:
+        1 * elements.getModuleOf(mapper)
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         1 * pipeline.process(mapper) >> again
         1 * graphDumpWriter.write(mapper, [:]) >> []
@@ -188,6 +195,7 @@ class MapperStepSpec extends Specification {
         step.flushDeferredDiagnostics()
 
         then:
+        1 * elements.getModuleOf(mapper)
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> null
         0 * _
     }
@@ -203,6 +211,7 @@ class MapperStepSpec extends Specification {
         step.endRound([] as Set)
 
         then:
+        1 * elements.getModuleOf(mapper)
         2 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         1 * pipeline.process(mapper) >> ctx
         1 * graphDumpWriter.write(mapper, [:]) >> []
@@ -222,6 +231,7 @@ class MapperStepSpec extends Specification {
         step.endRound([] as Set)
 
         then:
+        1 * elements.getModuleOf(mapper)
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         1 * pipeline.process(mapper) >> ctx
         1 * graphDumpWriter.write(mapper, [:]) >> []
@@ -241,6 +251,7 @@ class MapperStepSpec extends Specification {
         step.endRound([mapper] as Set)
 
         then:
+        1 * elements.getModuleOf(mapper)
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         1 * pipeline.process(mapper) >> ctx
         1 * graphDumpWriter.write(mapper, [:]) >> []
@@ -260,6 +271,7 @@ class MapperStepSpec extends Specification {
         step.endRound([] as Set)
 
         then:
+        1 * elements.getModuleOf(mapper)
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         1 * pipeline.process(mapper) >> ctx
         0 * _
@@ -284,7 +296,7 @@ class MapperStepSpec extends Specification {
         def warning = Diagnostic.warning(Subjects.none(), 'not written')
 
         when:
-        step.processMapper(mapper)
+        step.processMapper(PERSON_MAPPER, mapper)
 
         then:
         1 * pipeline.process(mapper) >> ctx
@@ -304,6 +316,7 @@ class MapperStepSpec extends Specification {
         step.flushDeferredDiagnostics()
 
         then:
+        1 * elements.getModuleOf(mapper)
         1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> mapper
         1 * pipeline.process(mapper) >> ctx
         1 * graphDumpWriter.write(mapper, ['test.PersonMapper.map.full.dot': 'digraph G {}']) >> []
@@ -316,24 +329,62 @@ class MapperStepSpec extends Specification {
         MapperStep spied = Spy(constructorArgs: [
                 pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes,
                 lombokRounds])
-        spied.pending.add(PERSON_MAPPER_FQN)
+        spied.pending.add(PERSON_MAPPER)
 
         when:
         spied.runPending()
 
         then:
-        1 * elements.getTypeElement(PERSON_MAPPER_FQN) >> (gone ? null : mapper)
+        1 * spied.runIfComplete(PERSON_MAPPER) >> { callRealMethod() }
+        1 * spied.resolve(PERSON_MAPPER) >> (gone ? null : mapper)
         checks * spied.isComplete(mapper) >> false
         1 * spied._
         0 * _
 
         expect:
-        spied.pending == [PERSON_MAPPER_FQN] as Set
+        spied.pending == [PERSON_MAPPER] as Set
 
         where:
         state        | gone  | checks
         'gone'       | true  | 0
         'incomplete' | false | 1
+    }
+
+    def 'a mapper of a named module is named and resolved with its module'() {
+        def mapper = mapperType()
+        ModuleElement module = Mock()
+        def name = new MapperName('acme.mapping', PERSON_MAPPER_FQN)
+
+        when:
+        def named = step.nameOf(mapper)
+        def resolved = step.resolve(name)
+
+        then:
+        1 * elements.getModuleOf(mapper) >> module
+        1 * module.qualifiedName >> FakeElements.name('acme.mapping')
+        1 * elements.getModuleElement('acme.mapping') >> module
+        1 * elements.getTypeElement(module, PERSON_MAPPER_FQN) >> mapper
+        0 * _
+
+        expect:
+        named == name
+        resolved.is(mapper)
+    }
+
+    def 'a mapper of the unnamed module has an empty module name'() {
+        def mapper = mapperType()
+        ModuleElement unnamed = Mock()
+
+        when:
+        def named = step.nameOf(mapper)
+
+        then:
+        1 * elements.getModuleOf(mapper) >> unnamed
+        1 * unnamed.qualifiedName >> FakeElements.name('')
+        0 * _
+
+        expect:
+        named == PERSON_MAPPER
     }
 
     private static TypeElement mapperType() {
