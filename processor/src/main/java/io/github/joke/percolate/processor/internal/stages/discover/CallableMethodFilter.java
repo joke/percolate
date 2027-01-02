@@ -52,7 +52,9 @@ final class CallableMethodFilter {
                         identity(),
                         candidate -> parameters.of(ctx, candidate.getMethod(), requireNonNull(all.get(candidate)))));
         final var result = callable.stream()
-                .collect(toUnmodifiableMap(identity(), candidate -> results.of(ctx, candidate.getMethod())));
+                .collect(toUnmodifiableMap(
+                        identity(),
+                        candidate -> results.of(ctx, candidate.getMethod(), requireNonNull(all.get(candidate)))));
         final var unnamed = callable.stream()
                 .collect(toUnmodifiableMap(
                         identity(),

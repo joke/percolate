@@ -171,7 +171,12 @@ such as the list in an `Optional` or a `@Nullable` list, follows its mark in the
 * Percolate can call a method that a type inherits from two or more super-types, such as from two interfaces of a type
   in `uses`. A mark at a parameter of such a method counts only if each declaration of the method has a mark for
   unmodifiable at the same place. If not, there is no mark at this place, and the method gets a collection that it can
-  change. This is not an error and not a warning. This rule does not apply to a mark at the result of the method.
+  change. This is not an error and not a warning.
+* A mark at a part of the result of such a method counts only if all declarations of the method have the same mark at
+  this place. If not, percolate trusts none of them and copies the part, so that the target gets what its own mark asks
+  for. This works only where percolate can map the parts one by one. A result that has the type of the target is used as
+  it is. If the declarations have different marks at the result itself, percolate also uses the result as it is. This is
+  not an error and not a warning.
 * A mark is a promise that you make. Percolate does not check it, and a source that is marked as unmodifiable and still
   changed by its owner changes a target that got its object.
 * The JDK 17 and JDK 21 compilers hide the annotations on the types of a compiled class (see

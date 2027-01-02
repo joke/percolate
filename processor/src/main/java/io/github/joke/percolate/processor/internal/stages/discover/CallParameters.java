@@ -9,10 +9,12 @@ import io.github.joke.percolate.processor.nullability.NullabilityResolver;
 import io.github.joke.percolate.spi.method.CallParameter;
 import io.github.joke.percolate.spi.method.Receiver;
 import io.github.joke.percolate.spi.method.ResolvedMethod;
+import io.github.joke.percolate.spi.type.Modifiability;
 import io.github.joke.percolate.spi.type.TypeUse;
 import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.BiFunction;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.type.TypeMirror;
 import lombok.RequiredArgsConstructor;
@@ -147,12 +149,24 @@ class CallParameters {
     // and a collection that can be changed satisfies every declaration.
     @VisibleForTesting
     TypeUse agreed(final TypeUse kept, final List<TypeUse> declared) {
+        return combined(kept, declared, this::mark);
+    }
+
+    @VisibleForTesting
+    Modifiability mark(final TypeUse kept, final List<TypeUse> declared) {
+        return declared.stream().anyMatch(use -> !use.isUnmodifiable()) ? MODIFIABLE : kept.getModifiability();
+    }
+
+    // The kept type, with the mark that the rule gives at each place from what the declarations write there.
+    @VisibleForTesting
+    TypeUse combined(
+            final TypeUse kept,
+            final List<TypeUse> declared,
+            final BiFunction<TypeUse, List<TypeUse>, Modifiability> rule) {
         final var arguments = range(0, kept.getArguments().size())
-                .mapToObj(index -> agreed(kept.argument(index), parts(kept.argument(index), declared, index)))
+                .mapToObj(index -> combined(kept.argument(index), parts(kept.argument(index), declared, index), rule))
                 .collect(toUnmodifiableList());
-        final var modifiability =
-                declared.stream().anyMatch(use -> !use.isUnmodifiable()) ? MODIFIABLE : kept.getModifiability();
-        return new TypeUse(kept.getType(), kept.getNullness(), arguments, modifiability);
+        return new TypeUse(kept.getType(), kept.getNullness(), arguments, rule.apply(kept, declared));
     }
 
     // The part at index of each declaration. The same type can be written with fewer parts, as ? is for
