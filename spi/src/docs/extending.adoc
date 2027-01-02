@@ -322,9 +322,10 @@ public void readCallable(ExecutableElement method, CallableSink sink) {
 
 A strategy that calls methods reads a `MethodCandidate` and not the declaration of the method.
 `getParameters()` gives each parameter with its name, its `TypeUse` and, for an inherited parameter, the key.
-`getResult()` gives the `TypeUse` of the result. A type can inherit the method from two super-types. Then these values
-are the ones of all declarations, not of the one that `getMethod()` gives. `getUnnamed()` says why the names cannot be used. Percolate refuses a
-`Premise.input` of such a call, so a strategy does not check it.
+`getResult()` gives the `TypeUse` of the result. A type can inherit the method from two super-types. The marks for
+modifiability in these values then come from all declarations. The types and their nullness come from the declaration
+that `getMethod()` gives. `getUnnamed()` says why the names cannot be used. Percolate refuses a `Premise.input` of such
+a call, so a strategy does not check it.
 
 === The reverse of a declaration
 

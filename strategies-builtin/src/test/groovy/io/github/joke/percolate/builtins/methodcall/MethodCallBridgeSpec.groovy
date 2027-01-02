@@ -178,6 +178,7 @@ class MethodCallBridgeSpec extends Specification {
         spec.premises[0].type.type.is(paramType)
         spec.label == 'concat(…)'
         spec.call.get().is(candidate)
+        spec.result.get().is(candidate.result)
     }
 
     def 'premiseFor makes a premise with the name and the type of the parameter: by name #byName'() {
