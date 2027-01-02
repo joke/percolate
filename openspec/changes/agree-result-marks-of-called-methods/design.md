@@ -58,6 +58,29 @@ The result types can be different, for example `Collection<List<A>>` and `List<L
 
 *Alternative: `ResolveCtx.typeUse` knows the other declarations.* It answers a question about one declaration for each kind of member. Rejected.
 
+### D4: The result itself
+
+D1 is the rule for the parts. At the result itself, different marks are no mark. Percolate uses the result of a method
+as it is, so the mark there is important only on a route that goes on from the result, for example from a
+`@Nullable SortedMap<K, V>` into an `Optional<SortedMap<K, V>>`. With `VIEW`, percolate copies a sorted map on such a route. With no mark, it passes the map
+on, as it does for the result of one declaration without a mark. A target with a mark gets a copy that refuses a
+change. Both orders of the names give the same code.
+
+*Alternative: `VIEW`, as for a part.* The result is then not used as it is. Rejected.
+
+*Alternative: the mark of the kept declaration.* The names of the super-types then decide about the copy. Rejected.
+
+### D5: A result that has the type of the target
+
+Percolate does not map the parts of a method result that it can assign to the target. It uses the result as it is, as it
+does for a method with one declaration. The new requirement applies where percolate maps the parts, for example a
+`Set<List<A>>` into a `List<List<A>>`. The manual says this.
+
+### D6: The class that describes the result
+
+`CallResults` reads and combines the results. It uses the walk over the parts of `CallParameters`
+(`combined`), which takes the rule for the mark at one place. Each declaration is read with the recording resolver.
+
 ## Risks / Trade-offs
 
 - [More copies than before for one order of the names] → Only for a method with different marks in two declarations, and the copy is necessary for a correct result.
