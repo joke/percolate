@@ -258,15 +258,8 @@ include::example$merging/ProfileMapperImpl.java[tag=apply,indent=0]
 
 === Lombok
 
-Percolate reads each class as it is when percolate runs. If Lombok creates accessors of the patch, put Lombok before
-percolate on the processor path. In the other order, an accessor can be missing when percolate reads the class:
-
-* For a property with a name that `current` also has, percolate does not take the current value without a message. It
-  waits for the accessor, and if none appears, it reports that it cannot read the member.
-* A property with a different name, such as `surname`, is not visible without its accessor. If percolate has to wait for
-  a different reason, for example because Lombok also creates the accessor of `firstName`, it reads the class again, and
-  reports that nothing reads `patch.surname`. If it does not have to wait, for example because only `surname` gets its
-  accessor from Lombok, the value of the patch is lost without a message.
+Lombok can create accessors of the patch. Percolate waits until Lombok added them, so no order of the processors is
+necessary, see xref:getting-started.adoc#_other_annotation_processors[Other annotation processors].
 
 == Where to next
 

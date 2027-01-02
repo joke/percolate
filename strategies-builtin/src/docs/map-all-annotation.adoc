@@ -126,10 +126,10 @@ By default, percolate does not report a property of the source that nothing read
 `ERROR` or `WARN` to get a message, see xref:unmapped-properties.adoc[Unmapped properties]. The object at the `source`
 of a `@MapAll` with `over` is checked at each level.
 
-Percolate reads each class as it is when percolate runs. If a different annotation processor, such as Lombok, adds
-members to a class of the same compilation, put this processor before percolate on the processor path. Else a source
-can look as if it does not have a property, and a different source then supplies it without an error. With `over`,
-percolate reports a member of `source` that it cannot read, such as a field without its accessor.
+A different annotation processor can add members to a class of the same compilation. Percolate waits for Lombok. For a
+different processor, see
+xref:getting-started.adoc#_other_annotation_processors[Other annotation processors]. With `over`, percolate reports a
+member of `source` that it cannot read, such as a field without its accessor.
 
 == Two sources
 
