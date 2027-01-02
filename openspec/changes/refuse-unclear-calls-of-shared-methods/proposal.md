@@ -40,6 +40,6 @@ None.
 ## Impact
 
 - `spi`: `MethodCandidate`.
-- `processor`: `CallableMethodFilter`, `CallParameters`, `IndexCallableMethods`, `DiscoverCallableMethodsStage`, `ArgumentRefusals`, `CallRules`, and the classes that create them.
+- `processor`: `CallableMethodFilter`, `CallParameters`, the new `CalledDeclarations`, `IndexCallableMethods`, `DiscoverCallableMethodsStage`, `MapperContext`, `ArgumentRefusals`, and the classes that create it.
 - `strategies-builtin`: compile tests. `MethodCallBridge` does not change.
-- The manual: `conversion-methods.adoc`, the page about ambient parameters, and the table for the SPI in `migration.adoc`.
+- The manual: `conversion-methods.adoc`, the page about ambient parameters, the page about used mappers, and the table for the SPI in `migration.adoc`.

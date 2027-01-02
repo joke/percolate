@@ -10,7 +10,7 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 ## 2. Different names
 
 - [x] 2.1 Write a compile test for each scenario of "A call by name needs one name for each parameter", with both orders of the names. Verify that the cases with a difference do not give the error before 2.2, and commit them together with it.
-- [x] 2.2 Add `unnamed` to `MethodCandidate`, and fill it in `CallParameters` for a class file without names and for different names (design D2). Read it in `ArgumentRefusals` and `CallRules` in place of `ParameterNames`. Verify with their unit specs, and verify that the tests for a class file without parameter names pass without a change of their texts.
+- [x] 2.2 Add `unnamed` to `MethodCandidate`, and fill it in `CallParameters` for a class file without names and for different names (design D2). Read it in `ArgumentRefusals` in place of `ParameterNames`. `CallRules` does not change (design D2). Verify with their unit specs, and verify that the tests for a class file without parameter names pass without a change of their texts.
 - [x] 2.3 Update the manual: the section about `using` without a `source` in `conversion-methods.adoc`, the page about ambient parameters, and the table for the SPI in `migration.adoc`. Name the solution for a type of a library. Verify with `./gradlew antora --no-configuration-cache`.
 
 ## 3. Full verification

@@ -39,6 +39,10 @@ Percolate offers each instance method of a used type, declared or inherited, und
 method of your mapper. This includes `@Ambient` parameters. The method must be accessible from the package of your
 mapper. Private methods, static methods and the methods of `java.lang.Object` are not offered.
 
+A used type can inherit one method from two supertypes. The two declarations must then agree, see
+xref:ambient-parameters.adoc#_a_method_that_two_supertypes_declare[A method that two supertypes declare] and
+xref:conversion-methods.adoc#_several_parameters_using_without_a_source[`using` without a `source`].
+
 A used type must be a class or an interface without type parameters. It may extend a generic type, such as a
 mapper with a xref:mapper-structure.adoc#_generic_base_types[generic base type].
 
