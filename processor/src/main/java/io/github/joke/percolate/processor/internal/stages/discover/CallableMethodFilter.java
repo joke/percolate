@@ -37,6 +37,7 @@ final class CallableMethodFilter {
     private final Types types;
     private final SharedSignatures signatures;
     private final CallParameters parameters;
+    private final CallResults results;
 
     @VisibleForTesting
     CallableMethods filter(final MapperContext ctx, final List<CandidateDescriptor> descriptors) {
@@ -50,6 +51,8 @@ final class CallableMethodFilter {
                 .collect(toUnmodifiableMap(
                         identity(),
                         candidate -> parameters.of(ctx, candidate.getMethod(), requireNonNull(all.get(candidate)))));
+        final var result = callable.stream()
+                .collect(toUnmodifiableMap(identity(), candidate -> results.of(ctx, candidate.getMethod())));
         final var unnamed = callable.stream()
                 .collect(toUnmodifiableMap(
                         identity(),
@@ -66,6 +69,7 @@ final class CallableMethodFilter {
         return new IndexCallableMethods(
                 callable,
                 candidate -> requireNonNull(read.get(candidate)),
+                candidate -> requireNonNull(result.get(candidate)),
                 candidate -> requireNonNull(unnamed.get(candidate)),
                 named::contains,
                 types);

@@ -89,8 +89,7 @@ public class PropertyTypes {
     List<TypeUse> declared(final String name, final ResolveCtx ctx) {
         return ctx.callableMethods()
                 .named(name)
-                .map(MethodCandidate::getMethod)
-                .map(method -> ctx.typeUse(method.getReturnType(), method.getMethod()))
+                .map(MethodCandidate::getResult)
                 .distinct()
                 .collect(toUnmodifiableList());
     }

@@ -87,7 +87,6 @@ class MethodCallBridgeSpec extends Specification {
         1 * method.simpleName >> nameOf('concat')
         1 * ctx.isAssignableType({ it.type.is(target) }) { it.type.is(target) } >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         1 * method.simpleName >> nameOf('concat')
         0 * _
 
@@ -134,7 +133,6 @@ class MethodCallBridgeSpec extends Specification {
         2 * method.simpleName >> nameOf('mapPrice')
         1 * ctx.isAssignableType({ it.type.is(target) }) { it.type.is(target) } >> true
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
@@ -166,12 +164,11 @@ class MethodCallBridgeSpec extends Specification {
         def candidate = candidateOf(method, target, [mapped('arg', paramType)], receiver)
 
         when:
-        def spec = new MethodCallBridge().ruleFor(candidate, false, ctx)
+        def spec = new MethodCallBridge().ruleFor(candidate, false)
 
         then:
         2 * method.simpleName >> nameOf('concat')
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
@@ -210,12 +207,11 @@ class MethodCallBridgeSpec extends Specification {
                 [mapped('taxFactor', taxFactorType), keyed('order', orderType, 'tenant')], receiver)
 
         when:
-        def spec = new MethodCallBridge().ruleFor(candidate, false, ctx)
+        def spec = new MethodCallBridge().ruleFor(candidate, false)
 
         then:
         2 * method.simpleName >> nameOf('mapPrice')
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
@@ -300,7 +296,6 @@ class MethodCallBridgeSpec extends Specification {
         1 * callableMethods.named('conv') >> Stream.of(candidate)
         2 * method.simpleName >> nameOf('conv')
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.typeUse(returnType, method) >> TypeUse.nonNull(returnType)
         0 * _
 
         expect:
@@ -341,7 +336,6 @@ class MethodCallBridgeSpec extends Specification {
         1 * callableMethods.named('conv') >> Stream.of(candidate)
         2 * method.simpleName >> nameOf('conv')
         1 * receiver.asExpression() >> CodeBlock.of('obj')
-        1 * ctx.typeUse(target, method) >> TypeUse.nonNull(target)
         0 * _
 
         expect:
@@ -400,6 +394,6 @@ class MethodCallBridgeSpec extends Specification {
             final Receiver receiver) {
         new MethodCandidate(
                 new ResolvedMethod(method, returnType, parameters*.type*.type, []), receiver, parameters,
-                Optional.empty())
+                TypeUse.nonNull(returnType), Optional.empty())
     }
 }

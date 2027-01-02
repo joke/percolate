@@ -4,6 +4,7 @@ import io.github.joke.percolate.processor.model.FieldReceiver
 import io.github.joke.percolate.spi.method.CallParameter
 import io.github.joke.percolate.spi.method.MethodCandidate
 import io.github.joke.percolate.spi.method.ThisReceiver
+import io.github.joke.percolate.spi.type.TypeUse
 import spock.lang.Specification
 import spock.lang.Tag
 
@@ -18,13 +19,15 @@ import static io.github.joke.percolate.processor.test.Graphs.type
 @Tag('unit')
 class IndexCallableMethodsSpec extends Specification {
 
+    private static final TypeUse RESULT = type('Result')
+
     Types types = Mock()
 
     def own = descriptor('text', ThisReceiver.INSTANCE, 'String')
     def overload = descriptor('text', ThisReceiver.INSTANCE, 'Integer')
     def used = descriptor('text', new FieldReceiver('texts', 1), 'String')
     def other = descriptor('other', ThisReceiver.INSTANCE, 'String')
-    IndexCallableMethods index = new IndexCallableMethods([own, overload, used, other], { [] }, { Optional.empty() }, { false }, types)
+    IndexCallableMethods index = new IndexCallableMethods([own, overload, used, other], { [] }, { RESULT }, { Optional.empty() }, { false }, types)
 
     def 'named returns overloads and used methods'() {
         when:
@@ -58,7 +61,7 @@ class IndexCallableMethodsSpec extends Specification {
 
     def 'a method that is called only by its name is no answer by type'() {
         def demanded = type('Text')
-        def subject = new IndexCallableMethods([own, used], { [] }, { Optional.empty() }, { it == own.method }, types)
+        def subject = new IndexCallableMethods([own, used], { [] }, { RESULT }, { Optional.empty() }, { it == own.method }, types)
 
         when:
         def produced = subject.producing(demanded).toList()
@@ -83,16 +86,17 @@ class IndexCallableMethodsSpec extends Specification {
         def taken = new CallParameter('value', type('Integer'), Optional.empty())
         def other = new CallParameter('value', type('Long'), Optional.empty())
         def subject = new IndexCallableMethods(
-                [first, second], { it.is(first) ? [taken] : [other] },
+                [first, second], { it.is(first) ? [taken] : [other] }, { it.is(first) ? taken.type : other.type },
                 { it.is(first) ? Optional.of('no names') : Optional.empty() }, { false }, types)
 
         expect:
         subject.named('text').toList()*.parameters == [[taken], [other]]
+        subject.named('text').toList()*.result == [taken.type, other.type]
         subject.named('text').toList()*.unnamed == [Optional.of('no names'), Optional.empty()]
     }
 
     private static MethodCandidate candidate(final CandidateDescriptor descriptor) {
-        new MethodCandidate(descriptor.method, descriptor.receiver, [], Optional.empty())
+        new MethodCandidate(descriptor.method, descriptor.receiver, [], RESULT, Optional.empty())
     }
 
     private static CandidateDescriptor descriptor(final String name, final Object receiver, final String result) {

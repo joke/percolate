@@ -315,7 +315,6 @@ class GapTextSpec extends Specification {
     }
 
     def 'each method of a name is listed with its result, in the order of the texts'() {
-        ResolveCtx resolveCtx = Mock()
         CallableMethods callables = Mock()
         def first = resolved(method('conv', type('R').type, param('a', type('B').type)))
         def second = resolved(method('conv', type('S').type, param('a', type('A').type)))
@@ -325,13 +324,10 @@ class GapTextSpec extends Specification {
         def text = spied.methods(context, 'conv')
 
         then:
-        1 * context.resolveCtx >> resolveCtx
         1 * context.callableMethods >> callables
         1 * callables.named('conv') >> Stream.of(
-                new MethodCandidate(first, ThisReceiver.INSTANCE, [], Optional.empty()),
-                new MethodCandidate(second, ThisReceiver.INSTANCE, [], Optional.empty()))
-        1 * resolveCtx.typeUse(first.returnType, first.method) >> type('R')
-        1 * resolveCtx.typeUse(second.returnType, second.method) >> type('S')
+                new MethodCandidate(first, ThisReceiver.INSTANCE, [], type('R'), Optional.empty()),
+                new MethodCandidate(second, ThisReceiver.INSTANCE, [], type('S'), Optional.empty()))
         1 * spied.typeParameters(first) >> ''
         1 * spied.typeParameters(second) >> ' and more'
         1 * spied._

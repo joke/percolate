@@ -34,7 +34,7 @@ class NamedMethodCheckSpec extends Specification {
 
         then:
         1 * context.callableMethods >> methods
-        1 * methods.named('conv') >> Stream.of(new MethodCandidate(resolved(method('conv', type('R').type)), ThisReceiver.INSTANCE, [], Optional.empty()))
+        1 * methods.named('conv') >> Stream.of(new MethodCandidate(resolved(method('conv', type('R').type)), ThisReceiver.INSTANCE, [], type('R'), Optional.empty()))
         1 * check._
         0 * _
 

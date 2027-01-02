@@ -97,7 +97,7 @@ class ArgumentRefusalsSpec extends Specification {
 
     def 'the reason of the called method for unusable names is reported'() {
         def plain = call(method('conv', type('R').type))
-        def called = new MethodCandidate(plain.method, plain.receiver, [], Optional.of('none here'))
+        def called = new MethodCandidate(plain.method, plain.receiver, [], plain.result, Optional.of('none here'))
         def subject = rule('m').calling(called)
 
         when:
