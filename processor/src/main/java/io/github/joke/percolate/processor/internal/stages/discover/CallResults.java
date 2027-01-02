@@ -16,7 +16,8 @@ import static io.github.joke.percolate.spi.type.Modifiability.VIEW;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // Describes the result of a method that percolate can call, so that no strategy reads the declaration. A result is a
-// source, so different marks are not the same as no mark (design D1 of change agree-result-marks-of-called-methods).
+// source, so different marks at a part are not the same as no mark: percolate would pass on a part without a mark, and
+// one declaration says that this part refuses a change.
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 class CallResults {
 
@@ -38,8 +39,8 @@ class CallResults {
         return resolver.resolve(declaration.getReturnType(), declaration.getMethod());
     }
 
-    // Percolate uses the result itself as it is, so different marks there are no mark: a view would be copied on a
-    // route that goes on from the result (design D4).
+    // Percolate uses the result itself as it is, so different marks there are no mark. With a view, percolate would
+    // copy a sorted map on a route that goes on from the result, which it passes on without a mark.
     @VisibleForTesting
     TypeUse agreed(final TypeUse kept, final List<TypeUse> declared) {
         return parameters
