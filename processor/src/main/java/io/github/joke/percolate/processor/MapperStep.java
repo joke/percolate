@@ -7,9 +7,9 @@ import io.github.joke.percolate.Mapper;
 import io.github.joke.percolate.processor.internal.stages.dump.GraphDumpWriter;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -23,22 +23,21 @@ import static com.google.auto.common.SuperficialValidation.validateElement;
 import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
-// The single Step for @Mapper types and the sole round-aware component (stages stay round-agnostic). For each
-// mapper it runs the Pipeline and classifies the outcome:
+// The single Step for @Mapper types and the sole round-aware component (stages stay round-agnostic). The step only
+// records the name of each mapper. At the end of a round it runs the Pipeline for each pending mapper and classifies
+// the outcome:
 //
 //   contract error (the mapper is scarred — bad @Map, duplicate target, unknown source): consume; never
 //           defer, since a typo is wrong in every round
 //   realised (empty recorded outcome): consume — GenerateStage already emitted
-//   unsatisfied realisation (a pure no-producer outcome): defer
+//   unsatisfied realisation (a pure no-producer outcome): stay pending
 //
-// The step defers a mapper itself and resolves it again by name in a later round, so BasicAnnotationProcessor never
-// reports its own second error for a mapper that has no solution. Such a round occurs while an AST-modifying upstream
-// processor (e.g. Lombok in the same compilation unit) is still working; by then the injected members are visible and
-// the mapper realises and is consumed. A mapper that is still deferred when processing ends is genuinely
-// un-realisable: PercolateProcessor.postRound runs it one last time and emits what it records (the Step itself is not
+// The step keeps a mapper pending itself and resolves it again by name in a later round, so BasicAnnotationProcessor
+// never reports its own second error for a mapper that has no solution. A mapper that is still pending when processing
+// ends is run one last time by PercolateProcessor.postRound, which emits what it records (the Step itself is not
 // invoked at processingOver). So each error has the position of the declaration in the round that reports it.
 //
-// The only cross-round state is .deferred, which holds fully-qualified names only — never elements, annotations or
+// The only cross-round state is .pending, which holds fully-qualified names only — never elements, annotations or
 // types, which go stale across rounds.
 @Singleton
 @RequiredArgsConstructor(onConstructor_ = @Inject)
@@ -55,11 +54,8 @@ final class MapperStep implements Step {
     // The types that were a root type of a round, and thus come from source.
     private final SourceTypes sourceTypes;
 
-    // The mappers that have no solution yet, by qualified name.
-    private final Set<String> deferred = new LinkedHashSet<>();
-
-    // The mappers that were deferred in the present round. The next try is in a later one.
-    private final Set<String> deferredNow = new HashSet<>();
+    // The mappers that are not consumed yet, by qualified name.
+    private final Set<String> pending = new LinkedHashSet<>();
 
     // The classes that each mapper read and that the end of the round still has to check, by qualified name.
     @SuppressWarnings("PMD.UseConcurrentHashMap") // single-threaded: processing rounds run sequentially
@@ -70,33 +66,31 @@ final class MapperStep implements Step {
         return ImmutableSet.of(MAPPER_FQN);
     }
 
-    // Gives nothing back to BasicAnnotationProcessor: this step keeps what it defers.
+    // Only records the names: the pipeline runs at the end of a round. Gives nothing back to BasicAnnotationProcessor,
+    // because this step keeps what is pending.
     @Override
     public Set<? extends Element> process(final ImmutableSetMultimap<String, Element> elementsByAnnotation) {
         elementsByAnnotation.get(MAPPER_FQN).stream()
                 .filter(TypeElement.class::isInstance)
                 .map(TypeElement.class::cast)
-                .forEach(this::processMapper);
+                .forEach(type -> pending.add(type.getQualifiedName().toString()));
         return ImmutableSet.of();
     }
 
-    // Runs the pipeline for one mapper. It is deferred to a later round if it recorded at least one error and every
+    // Runs the pipeline for one mapper. It stays pending for a later round if it recorded at least one error and every
     // recorded error is transient (design D14). Consuming it (whether realised, scarred, or warning-only) flushes every
     // collected diagnostic immediately.
     @VisibleForTesting
     void processMapper(final TypeElement mapperType) {
         final var ctx = run(mapperType);
-        final var fqn = mapperType.getQualifiedName().toString();
         final var errors = ctx.getDiagnostics().stream()
                 .filter(diagnostic -> diagnostic.getSeverity() == Diagnostic.Severity.ERROR)
                 .collect(toUnmodifiableList());
 
         if (!errors.isEmpty() && errors.stream().noneMatch(Diagnostic::isPermanent)) {
-            deferred.add(fqn);
-            deferredNow.add(fqn);
             return;
         }
-        deferred.remove(fqn);
+        pending.remove(mapperType.getQualifiedName().toString());
         emit(mapperType, ctx);
     }
 
@@ -113,14 +107,13 @@ final class MapperStep implements Step {
         diagnosticEmitter.flush(mapperType, ctx.getDiagnostics());
     }
 
-    // Tries each mapper again that an earlier round deferred, once its types are complete.
+    // Runs each pending mapper whose types are complete.
     @VisibleForTesting
-    void retryDeferred() {
-        deferred.stream().filter(fqn -> !deferredNow.contains(fqn)).collect(toUnmodifiableList()).stream()
+    void runPending() {
+        List.copyOf(pending).stream()
                 .map(elements::getTypeElement)
                 .filter(type -> type != null && isComplete(type))
                 .forEach(this::processMapper);
-        deferredNow.clear();
     }
 
     @VisibleForTesting
@@ -128,15 +121,15 @@ final class MapperStep implements Step {
         return validateElement(type);
     }
 
-    // Ends the round: tries the deferred mappers again, and checks, for each mapper that is not deferred, the classes
+    // Ends the round: runs the pending mappers, and checks, for each mapper that is not pending, the classes
     // that it read. The types that come from source are known only when a round ends (design D6 of change
     // align-nullness-with-jspecify).
     @VisibleForTesting
     void endRound(final Set<TypeElement> rootTypes) {
         sourceTypes.add(rootTypes);
-        retryDeferred();
+        runPending();
         final var finished = unchecked.keySet().stream()
-                .filter(fqn -> !deferred.contains(fqn))
+                .filter(fqn -> !pending.contains(fqn))
                 .collect(toUnmodifiableList());
         finished.forEach(this::checkReadClasses);
     }
@@ -151,12 +144,12 @@ final class MapperStep implements Step {
         }
     }
 
-    // Runs each mapper that is still deferred when processing ends a last time and emits its diagnostics. A mapper
+    // Runs each mapper that is still pending when processing ends a last time and emits its diagnostics. A mapper
     // whose name no longer resolves is dropped. Invoked from PercolateProcessor.postRound on the final round, because
     // BasicAnnotationProcessor does not invoke a Step at processingOver.
     @VisibleForTesting
     void flushDeferredDiagnostics() {
-        deferred.stream().map(elements::getTypeElement).filter(Objects::nonNull).forEach(type -> emit(type, run(type)));
-        deferred.clear();
+        pending.stream().map(elements::getTypeElement).filter(Objects::nonNull).forEach(type -> emit(type, run(type)));
+        pending.clear();
     }
 }
