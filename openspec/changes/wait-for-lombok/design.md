@@ -35,7 +35,7 @@ In a spike, the real percolate began only in the third round. All cases of the s
 
 ### D1: The rule for the wait
 
-The new class `LombokRounds` in the package `processor` answers one question at the end of a round: can percolate read the classes now?
+The new class `LombokRounds` in the package `processor.lombok` (D8) answers one question at the end of a round: can percolate read the classes now?
 
 ```mermaid
 flowchart TD
@@ -108,20 +108,22 @@ Percolate could compare the classes that a mapper read with their state in a lat
 
 `getting-started.adoc` gets one section about other processors. `merging-changes.adoc`, `map-all-annotation.adoc` and `unmapped-properties.adoc` lose their advice about the order of Lombok and refer to this section. It keeps the advice for a different processor that changes existing classes.
 
+### D8: LombokRounds has its own package
+
+*Decided by the coordinator during apply, not yet confirmed by the user.*
+
+`LombokRounds` reads the annotations of the classes. The rule `engine-reads-no-raw-annotation` permits this only outside the engine. So the class is the only one in the new package `processor.lombok`, and the rule names this package beside `processor.nullability` and `processor.declaration`. Only `MapperStep` uses it. The value of D3 stays in `ProcessorModule`.
+
+*Alternative: keep the package `processor`, and exempt the class by its name.* Each other exemption is a package. Rejected.
+
+*Alternative: put the class into `processor.declaration`, which is exempt already.* That package is for the declaration of `@Mapper`. Rejected.
+
 ## Choices made during apply
 
 - The value of D3 is bound as `@Named("lombokProcesses")`. `ProcessorModule.lombokProcesses(processor, environment)` takes the two names as arguments, so that a unit test can give each combination of D3 and D4.
 - `MapperStep` runs a mapper only if its type is complete, also in the first round. Before, only a later try checked this.
 - `LombokRounds` has a written constructor, because Lombok does not copy `@Named`. Its one call is `isDone`. It records a use of Lombok only if the processor of Lombok is there.
 - The fake `TypeElement` of the unit tests answers `accept`, so that the check for a complete type takes it as complete.
-
-## Open Questions
-
-**D1 and D3 conflict with an architecture rule.** `LombokRounds` reads the annotations of the classes. The rule `engine-reads-no-raw-annotation` and the requirement "The engine reads no annotations at all" of `module-boundaries` do not permit this in the package `processor`, and `enforceArchRules` fails. The plan does not include a change of the rule or of this requirement. A decision of the user is necessary:
-
-- A (recommended): move `LombokRounds` into a new package `processor.lombok`, add it to the packages that can read annotations, and add a delta for `module-boundaries`. The exemption stays a package, as the two others are.
-- B: keep the package of D1, and exempt the class `LombokRounds` by its name.
-- C: move `LombokRounds` into `processor.declaration`, which is exempt already. No rule changes, but that package is for the declaration of `@Mapper`.
 
 ## Risks / Trade-offs
 
