@@ -46,7 +46,7 @@ None.
 
 ## Impact
 
-- `processor`: `MapperStep`, `PercolateProcessor`, `ProcessorModule` and one new class. No stage, no strategy and no part of the search changes.
+- `processor`: `MapperStep`, `PercolateProcessor`, `ProcessorModule` and two new classes. No stage, no strategy and no part of the search changes.
 - `architecture-tests`: the rule about raw annotations permits the package of the detection of Lombok.
 - `strategies-builtin`: compile tests with the real Lombok, and three pages of the manual.
 - No change of the SPI and of the annotations.
