@@ -965,7 +965,7 @@ The page SHALL say that the names decide when the mapper is compiled, and that a
 
 #### Scenario: Lombok
 - **WHEN** a reader uses Lombok for the class of the patch
-- **THEN** the page says to put Lombok before percolate on the processor path, and what can occur in the other order
+- **THEN** the page refers to the section about Lombok, and does not ask for an order of the processors
 
 ### Requirement: The manual documents the reverse of a method
 
@@ -1166,3 +1166,19 @@ The page for extension authors SHALL say that the statement about the reverse ap
 #### Scenario: A reader with branches
 - **WHEN** an author writes a reader that declares branches
 - **THEN** the page says how the reader states their reverse, and that a branch without a statement is a compile error in a reverse
+
+### Requirement: The manual explains the use with other processors
+
+The user manual SHALL have a section about other annotation processors. It SHALL say that percolate and Lombok work in both orders on the processor path, and that a class that a different processor generates can be used in a mapper. It SHALL name the limits.
+
+#### Scenario: Lombok
+- **WHEN** a reader uses Lombok and percolate in one module
+- **THEN** the section says that no order and no additional artifact is necessary
+
+#### Scenario: The limits of the wait for Lombok
+- **WHEN** a reader has a processor that generates mappers or classes with annotations of Lombok
+- **THEN** the section names the two cases in which a member of Lombok can be missing without a message, and a solution for each
+
+#### Scenario: A different processor that changes classes
+- **WHEN** a reader uses a processor other than Lombok that adds members to an existing class
+- **THEN** the section says that percolate does not wait for it, what can occur, and that this processor must be before percolate on the processor path

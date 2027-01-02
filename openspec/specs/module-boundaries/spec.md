@@ -138,12 +138,10 @@ inside the processor.
 ### Requirement: The engine reads no annotations at all
 
 No class in the engine SHALL call `getAnnotationMirrors()`, `getAnnotation(Class)`, or otherwise inspect an
-annotation — neither the graph package, nor the expansion collaborators, nor the generation collaborators.
-Annotation reading belongs to the directive readers and to the single nullability resolver, both outside the
-engine.
+annotation, also not in the graph, expansion or generation packages. Annotation reading belongs to the directive
+readers, the single nullability resolver and the detection of Lombok, all outside the engine.
 
-This is stated separately from the rule above because an annotation can be matched by name without importing
-it, which an import-based rule cannot catch.
+An import-based rule cannot catch a match by name, so this is stated apart from the rule above.
 
 #### Scenario: The engine calls no annotation-reading API
 - **WHEN** the architecture test analyses the engine packages
@@ -156,6 +154,11 @@ it, which an import-based rule cannot catch.
 #### Scenario: A name-matched annotation is caught
 - **WHEN** an engine class matches an annotation by simple name without importing it
 - **THEN** the architecture test fails, because the rule targets the reading API rather than the import
+
+#### Scenario: The detection of Lombok is unaffected
+- **WHEN** the architecture test analyses the detection of Lombok, in the package `processor.lombok`, which looks only for
+  annotations of Lombok to decide about the round and interprets no mapping
+- **THEN** its annotation reading is permitted, because it lies outside the engine packages
 
 ### Requirement: Stage implementations are named with a Stage suffix
 
