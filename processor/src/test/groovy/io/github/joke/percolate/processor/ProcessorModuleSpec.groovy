@@ -84,6 +84,35 @@ class ProcessorModuleSpec extends Specification {
         result.is(elements)
     }
 
+    def 'Lombok processes later: #processes if its processor is #processor and the compiler is #environment'() {
+        when:
+        def result = module.lombokProcesses(processor, environment)
+
+        then:
+        0 * _
+
+        expect:
+        result == processes
+
+        where:
+        processor          | environment                                        | processes
+        'java.lang.String' | 'com.sun.tools.javac.processing.JavacProcessingEnvironment' | true
+        'no.such.Lombok'   | 'com.sun.tools.javac.processing.JavacProcessingEnvironment' | false
+        'java.lang.String' | 'org.eclipse.jdt.internal.compiler.apt.dispatch.BaseProcessingEnvImpl' | false
+        'no.such.Lombok'   | 'org.eclipse.jdt.internal.compiler.apt.dispatch.BaseProcessingEnvImpl' | false
+    }
+
+    def 'the processor of Lombok is not loadable without Lombok'() {
+        when:
+        def result = module.lombokProcesses()
+
+        then:
+        0 * _
+
+        expect:
+        !result
+    }
+
     def 'types delegates to the processing environment'() {
         Types types = Mock()
 

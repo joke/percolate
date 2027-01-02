@@ -59,6 +59,7 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.VisibleForTesting;
 
 import static io.github.joke.percolate.processor.nullability.NullabilityAnnotations.jspecifyDefaults;
+import static java.lang.Class.forName;
 import static java.lang.Runtime.version;
 import static java.util.stream.Collectors.toUnmodifiableList;
 import static java.util.stream.Collectors.toUnmodifiableSet;
@@ -71,6 +72,12 @@ import static java.util.stream.Stream.concat;
 @RequiredArgsConstructor(onConstructor_ = @Inject)
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public final class ProcessorModule {
+
+    // The processor of Lombok. Lombok exports no type for it.
+    private static final String LOMBOK_PROCESSOR = "lombok.launch.AnnotationProcessorHider$AnnotationProcessor";
+
+    // The packages of the Eclipse compiler.
+    private static final String ECLIPSE = "org.eclipse.jdt.";
 
     private final ProcessingEnvironment processingEnvironment;
 
@@ -98,6 +105,34 @@ public final class ProcessorModule {
     @Named("compilerVersion")
     int compilerVersion() {
         return version().feature();
+    }
+
+    // Whether Lombok adds members in later rounds of this compiler, which LombokRounds waits for.
+    @VisibleForTesting
+    @Provides
+    @Named("lombokProcesses")
+    boolean lombokProcesses() {
+        return lombokProcesses(
+                LOMBOK_PROCESSOR, processingEnvironment.getClass().getName());
+    }
+
+    // In Eclipse, Lombok is a part of the compiler: its members exist when a processor runs. The check excludes
+    // Eclipse and does not ask for javac, because a build tool can wrap the environment of javac.
+    @VisibleForTesting
+    boolean lombokProcesses(final String processor, final String environment) {
+        return !environment.startsWith(ECLIPSE) && isLoadable(processor);
+    }
+
+    // Asks the loader of percolate, because a build tool loads all processors of a path with one loader. The class is
+    // not initialized.
+    @VisibleForTesting
+    boolean isLoadable(final String className) {
+        try {
+            forName(className, false, ProcessorModule.class.getClassLoader());
+            return true;
+        } catch (final ClassNotFoundException absent) {
+            return false;
+        }
     }
 
     @VisibleForTesting
