@@ -71,6 +71,12 @@ class FakeElements {
             this.elementName = elementName
         }
 
+        // The answer to SuperficialValidation, which asks with a visitor: a fake type is complete.
+        @Override
+        <R, P> R accept(final ElementVisitor<R, P> visitor, final P parameter) {
+            Boolean.TRUE as R
+        }
+
         @Override
         Element getEnclosingElement() {
             enclosing

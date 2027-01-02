@@ -4,9 +4,9 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 1. One path for all mappers
 
-- [ ] 1.1 Let `MapperStep.process` only record the names of the mappers, and run the pipeline for all pending ones in `endRound` (design D2). Remove `deferredNow`. Verify with `MapperStepSpec`: a mapper is generated at the end of its first round, a mapper with a transient error is tried again one time in each later round, and `flushDeferredDiagnostics` runs each pending mapper.
-- [ ] 1.2 Verify that the compile tests of all modules (`integrationTest`) pass without a change of the generated code. If the text of an error changes because `SourceTypes` is complete earlier, verify that the new text is correct, and name it in the commit.
-- [ ] 1.3 Add a compile test for "A generated type completes in a later round", with a small processor that generates the target, in both orders. Verify that it passes.
+- [x] 1.1 Let `MapperStep.process` only record the names of the mappers, and run the pipeline for all pending ones in `endRound` (design D2). Remove `deferredNow`. Verify with `MapperStepSpec`: a mapper is generated at the end of its first round, a mapper with a transient error is tried again one time in each later round, and `flushDeferredDiagnostics` runs each pending mapper.
+- [x] 1.2 Verify that the compile tests of all modules (`integrationTest`) pass without a change of the generated code. If the text of an error changes because `SourceTypes` is complete earlier, verify that the new text is correct, and name it in the commit.
+- [x] 1.3 Add a compile test for "A generated type completes in a later round", with a small processor that generates the target, in both orders. Verify that it passes.
 
 ## 2. The wait for Lombok
 
