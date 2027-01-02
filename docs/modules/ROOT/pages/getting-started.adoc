@@ -83,6 +83,27 @@ The BOM is imported under `dependencyManagement`; the processor is supplied thro
 </build>
 ----
 
+== Other annotation processors
+
+=== Lombok
+
+You can use Lombok and percolate in one module. No order on the processor path and no additional artifact is necessary.
+
+Lombok adds members to classes that exist already. Therefore, if Lombok runs and a class of the compilation has an
+annotation of Lombok, percolate generates its mappers only after Lombok added all members. The generated code and the
+errors are the same in both orders.
+
+=== A processor that generates classes
+
+You can use a class that a different processor generates in a mapper. Percolate waits until the class exists, and no
+order on the processor path is necessary.
+
+=== A processor that changes classes
+
+Percolate does not wait for a processor other than Lombok that adds members to an existing class. If percolate runs
+before this processor, the class has fewer members. Then a mapper can fail, or a property can stay without a value and
+without a message, or a different source can supply it. Put this processor before percolate on the processor path.
+
 == Parameter names
 
 Compile with `-parameters`. Percolate connects values by their names, and a class file does not contain each name
