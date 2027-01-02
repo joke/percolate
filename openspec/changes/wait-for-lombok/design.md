@@ -1,0 +1,122 @@
+# Design
+
+## Context
+
+See `proposal.md` for the reasons. `MapperStep` is the only class that knows about rounds. It runs the pipeline for a mapper in the round in which it finds it, and tries a mapper with only transient errors again at the end of each later round. The change `defer-unrealizable-mappers` (2026-06-23) added this. It excluded all knowledge of Lombok, because the deferral of a failed mapper seemed to be sufficient.
+
+These facts come from experiments with Lombok 1.18.46 and 1.18.48 on JDK 25, with both orders of the processors:
+
+| Fact | Effect |
+|---|---|
+| After each round with new classes, Lombok forces at least two more rounds, also if no class uses Lombok | percolate can wait without a round of its own |
+| In the first of these two rounds, all members exist, except those of `@Delegate`. In the second one, those also exist | two rounds are necessary |
+| A file that is written in the second round causes a new round, and after it Lombok forces two again | the generated mapper is not late |
+| The annotations of Lombok stay visible after Lombok has processed them | they do not show that Lombok is done |
+| Lombok has a flag that says that it runs. It is static, and it is not set in the first round if percolate is first | it cannot be used |
+| A class that is generated in the last round causes a compiler warning, and no other processor sees it | always waiting for the last round is no solution |
+
+In a spike, the real percolate began only in the third round. All cases of the specification that were tried gave the correct result in both orders.
+
+**Warning: this is a shift in the architecture.** The processor gets knowledge about one foreign tool, which the change of 2026-06-23 excluded. The user decided this on 2027-01-02, with the condition that the knowledge is in one central place of the round processing. No stage, strategy, SPI type or part of the search gets it.
+
+## Goals / Non-Goals
+
+**Goals:**
+
+- One class contains all knowledge about Lombok.
+- There is one path for all mappers, with or without Lombok.
+
+**Non-Goals:**
+
+- No role of the SPI, and no artifact that connects the two processors, as MapStruct has.
+- No general detection of changed classes, see D5.
+
+## Decisions
+
+### D1: The rule for the wait
+
+The new class `LombokRounds` in the package `processor` answers one question at the end of a round: can percolate read the classes now?
+
+```mermaid
+flowchart TD
+    E[End of a round] --> P{Lombok is on the<br/>processor path, and the<br/>compiler is not Eclipse?}
+    P -- no --> R[Run the pending mappers]
+    P -- yes --> U{A class of this or an earlier<br/>round has an annotation<br/>of Lombok?}
+    U -- no --> R
+    U -- yes --> Q{Two rounds without<br/>new classes?}
+    Q -- yes --> R
+    Q -- no --> W[Wait]
+```
+
+The wait counts from the last round with new classes, and not from the first round. So a mapper or a Lombok class that another processor generates later also gets its two rounds.
+
+```mermaid
+sequenceDiagram
+    participant J as javac
+    participant P as percolate
+    participant L as Lombok
+    J->>P: round 1, new classes
+    P->>P: record the mapper
+    J->>L: adds most members, forces round 2
+    J->>P: round 2, no new classes
+    J->>L: adds the members of @Delegate, forces round 3
+    J->>P: round 3, no new classes
+    P->>P: run the pipeline, write MapperImpl
+    J->>L: round 4, processes MapperImpl
+```
+
+*Alternative: wait for a fixed round number.* It is wrong for a class that is generated later. Rejected.
+
+*Alternative: a hash of each class, and wait until it does not change.* A hash shows a change only after it occurred. In the first round, percolate must know that a change will come. With `@Delegate` and percolate first, the last change comes in the last round that can be used. Rejected.
+
+### D2: The pipeline runs only at the end of a round
+
+`MapperStep.process` records the names of the mappers. `endRound` runs the pipeline for all pending mappers, if `LombokRounds` permits it. Today there are two paths: the first try in `process`, and each later one in `endRound`. With one path, the set `deferredNow` is not necessary any more.
+
+`PercolateProcessor.postRound` runs in the same call of the compiler as the step, so a mapper without Lombok is still generated in the same round. Only there, percolate knows the classes of the round. This has one more effect: `SourceTypes` already contains the classes of the first round when the pipeline runs for the first time.
+
+*Alternative: keep the first try in `process`, and ask there.* The step does not know the classes of its round, and there are two places that can start a mapper. Rejected.
+
+### D3: How percolate knows that Lombok runs
+
+Two checks are necessary:
+
+1. **The processor of Lombok can be loaded.** `ProcessorModule` provides this as one boolean value. It looks for the class `lombok.launch.AnnotationProcessorHider$AnnotationProcessor` with the class loader of percolate, and does not initialize it. The build tools load all processors of a path with one class loader.
+2. **A class of the compilation uses Lombok.** `LombokRounds` looks at the new classes of each round and their members for an annotation from `lombok` or a package below it.
+
+The first check alone is not sufficient. If Lombok is on the path but does not run, percolate would wait for rounds that never come, also for a mapper that has nothing to do with Lombok. Most compile tests of this repository are such a case. The second check alone is not sufficient either: code that was processed by `delombok` still contains `@lombok.NonNull`.
+
+There is no list of annotations that add members. To wait for an annotation such as `@Slf4j` costs nothing, because Lombok forces the rounds in any case.
+
+### D4: Eclipse
+
+In Eclipse, Lombok is a part of the compiler, and its members exist when a processor runs. Percolate cannot expect more rounds there. So the value of check 1 is `false` if the name of the class of the `ProcessingEnvironment` starts with `org.eclipse.jdt.`. Percolate then works there as today.
+
+The check excludes Eclipse and does not ask for javac, because a build tool can wrap the environment of javac.
+
+Certainty: medium. This comes from knowledge of Lombok and Eclipse, and was not run.
+
+### D5: No check for a class that changes later
+
+Percolate could compare the classes that a mapper read with their state in a later round, and report an error. Lombok is the only common processor that needs it, and D1 solves that case. A test with the real Lombok in both orders fails if a new version of Lombok needs more rounds. Rejected, because nothing would use the check (YAGNI).
+
+### D6: The last round
+
+`flushDeferredDiagnostics` already runs each pending mapper one last time. It does not ask `LombokRounds`. A mapper for which the rounds did not come is thus generated or reported, and the compiler gives its warning about a late file.
+
+### D7: The manual
+
+`getting-started.adoc` gets one section about other processors. `merging-changes.adoc`, `map-all-annotation.adoc` and `unmapped-properties.adoc` lose their advice about the order of Lombok and refer to this section. It keeps the advice for a different processor that changes existing classes.
+
+## Risks / Trade-offs
+
+- [A new version of Lombok forces fewer or more rounds] → Fewer rounds: the mappers are generated in the last round (D6), with a compiler warning. More rounds: a member can be missing. The compile tests find both when the version of Lombok changes.
+- [A different processor generates, in the round after another generated class, a class with `@Delegate`] → With percolate first, its delegated methods came one round after the two rounds of D1. All other members were there. This combination is very rare. The manual does not name it, and this design accepts it.
+- [A list of processors without Lombok, but with Lombok on the path] → Mappers of Lombok classes are generated in the last round (D6). The Lombok classes themselves are incomplete then, so such a build usually fails in any case.
+- [Percolate reports its errors two rounds later] → The author does not see the rounds. The set of errors is smaller, because percolate does not report an error about an incomplete class.
+- [Old versions of Lombok and other JDKs were not tried] → The rule uses only the forced rounds. The tests run with the version of the repository.
+- [D2 changes the sequence for each mapper, also without Lombok] → The compile tests of all modules must pass without a change of their expected code.
+
+## Migration Plan
+
+An author changes nothing. A build that has Lombok first can keep this order. If a mapper was wrong without a message before, it can now have an additional assignment or an error, which is the purpose of the change.
