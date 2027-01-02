@@ -112,6 +112,31 @@ class CalledDeclarationSpec extends Specification {
         'Beta'  | 'Alpha'
     }
 
+    def 'each used type that inherits the method has its own error'() {
+        def compilation = declared([
+                '@Mapper(uses = { First.class, Second.class }) public interface TheMapper { ' +
+                        '@Map(target = "name", source = "source.name") Dto map(Source source); }',
+                'public interface First extends Alpha, Beta {}',
+                'public interface Second extends Alpha, Beta {}',
+                'public interface Alpha { Box box(String s, @Ambient Integer k); }',
+                'public interface Beta { Box box(String s, Integer k); }'])
+
+        expect:
+        errors(compilation).sort() == ['First', 'Second'].collect { DIFFERENT.replace('Service', it) }
+    }
+
+    def 'one different declaration of three is one error'() {
+        def compilation = declared([
+                USED,
+                'public interface Service extends Alpha, Beta, Gamma {}',
+                'public interface Alpha { Box box(String s, Integer k); }',
+                'public interface Beta { Box box(String s, Integer k); }',
+                'public interface Gamma { Box box(String s, @Ambient Integer k); }'])
+
+        expect:
+        errors(compilation) == [DIFFERENT]
+    }
+
     private static usedType(final String type, final String first, final String other, final String second) {
         declared([
                 USED,
