@@ -115,6 +115,9 @@ key. A class file does not always contain these names. The error then says that 
 `does not contain the parameter names` of one method or constructor, and it names its class. There is one such error for
 each method or constructor, in place of one error for each missing name.
 
+A type can inherit one method from two supertypes. Then one declaration without names is sufficient for this error in a
+call with `using` and without `source`.
+
 The names of a class are known as follows. The class is a source of the compilation if the compiler compiles it in the
 same run as the mapper.
 
