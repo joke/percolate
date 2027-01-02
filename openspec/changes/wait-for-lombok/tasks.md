@@ -10,10 +10,11 @@ Each group ends with a signed-off commit. Before it, `./gradlew :<module>:check 
 
 ## 2. The wait for Lombok
 
-- [ ] 2.1 Write a compile test in `SameModuleLombokSpec` for each scenario of "Percolate waits until Lombok is done", with both orders. Change the existing test about the lost `surname` of a patch: it has one error in both orders. Verify that the setter and the delegate scenarios fail before 2.3, and commit the tests together with it.
+- [x] 2.1 Write a compile test in `SameModuleLombokSpec` for each scenario of "Percolate waits until Lombok is done", with both orders. Change the existing test about the lost `surname` of a patch: it has one error in both orders. Verify that the setter and the delegate scenarios fail before 2.3, and commit the tests together with it.
 - [x] 2.2 Provide in `ProcessorModule` if the processor of Lombok is on the path and the compiler is not Eclipse (design D3 and D4). Verify with `ProcessorModuleSpec`: one row for each combination.
-- [ ] 2.3 Add `LombokRounds` and ask it in `endRound` (design D1). `PercolateProcessor.postRound` gives it the new classes of the round. Verify with its unit spec: no Lombok, no class that uses it, an annotation at the class, at a member and at a nested class, each of the two quiet rounds, and a new class that starts the wait again. Verify that the tests of 2.1 pass.
-- [ ] 2.4 Add compile tests for the requirements about a visible mapper, a compilation without Lombok and the last round: `-Werror`, a small processor that reads the generated class, no class that uses Lombok, and a list of processors without Lombok. Lombok is always on the class path of these tests, so the scenario "Lombok is not on the processor path" is verified by the unit spec of 2.3. Verify that all pass.
+- [x] 2.3 Add `LombokRounds` and ask it in `endRound` (design D1). `PercolateProcessor.postRound` gives it the new classes of the round. Verify with its unit spec: no Lombok, no class that uses it, an annotation at the class, at a member and at a nested class, each of the two quiet rounds, and a new class that starts the wait again. Verify that the tests of 2.1 pass.
+- [x] 2.4 Add compile tests for the requirements about a visible mapper, a compilation without Lombok and the last round: `-Werror`, a small processor that reads the generated class, no class that uses Lombok, and a list of processors without Lombok. Lombok is always on the class path of these tests, so the scenario "Lombok is not on the processor path" is verified by the unit spec of 2.3. Verify that all pass.
+- [x] 2.5 Move `LombokRounds` to the package `processor.lombok`, permit this package in the rule about raw annotations, and add the delta of `module-boundaries` (design D8). Verify with the tests of the rule, and with `openspec validate wait-for-lombok --strict`.
 
 ## 3. The manual
 

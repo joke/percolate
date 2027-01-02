@@ -42,10 +42,12 @@ None.
 
 - `processor`: a new requirement, percolate waits for Lombok. The requirements about `MapperStep` and about the deferral of a mapper say when a mapper runs.
 - `user-manual`: the page about changes says that the order of Lombok has no effect, and names the limits.
+- `module-boundaries`: the detection of Lombok is a third reader of annotations outside the engine.
 
 ## Impact
 
 - `processor`: `MapperStep`, `PercolateProcessor`, `ProcessorModule` and one new class. No stage, no strategy and no part of the search changes.
+- `architecture-tests`: the rule about raw annotations permits the package of the detection of Lombok.
 - `strategies-builtin`: compile tests with the real Lombok, and three pages of the manual.
 - No change of the SPI and of the annotations.
 - A build that uses Lombok runs the same number of rounds before percolate generates. A build without Lombok does not change.

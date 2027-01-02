@@ -8,6 +8,7 @@ import spock.lang.Specification
 import spock.lang.Tag
 
 import javax.annotation.processing.Processor
+import javax.tools.JavaFileObject
 
 import static io.github.joke.percolate.test.ErrorText.summary
 
@@ -191,23 +192,116 @@ class SameModuleLombokSpec extends Specification {
                 ['Lombok creates each accessor',
                  '@lombok.Getter public class Patch { private String name; private String surname; }'],
                 ['the patch is a @Value', '@lombok.Value public class Patch { String name; String surname; }'],
+                ['only the property with a different name is from Lombok',
+                 'public class Patch { public String getName() { return "new"; } ' +
+                         '@lombok.Getter private String surname; }'],
         ]].combinations()
         patch = row[0]
         type = row[1]
     }
 
-    // The limit that the manual states: with percolate first, nothing makes it wait for the accessor.
-    def 'a value of a patch is lost if only the property with a different name is from Lombok, with #first first'() {
-        def patch = 'public class Patch { public String getName() { return "new"; } ' +
-                '@lombok.Getter private String surname; }'
+    def 'a setter of Lombok is used beside a handwritten one, with #first first'() {
+        when:
+        def compilation = compileIn(first,
+                JavaFileObjects.forSourceLines('test.Source',
+                        'package test;',
+                        'public class Source { public String getName() { return "n"; } ' +
+                                'public String getSurname() { return "s"; } }'),
+                JavaFileObjects.forSourceLines('test.Target',
+                        'package test;',
+                        'public class Target { public void setName(String name) {} ' +
+                                '@lombok.Setter private String surname; }'),
+                JavaFileObjects.forSourceLines('test.TheMapper',
+                        'package test;',
+                        '@io.github.joke.percolate.Mapper',
+                        'public interface TheMapper {',
+                        '    @io.github.joke.percolate.MapAll(source = "source")',
+                        '    Target map(Source source);',
+                        '}'))
+
+        then:
+        0 * _
 
         expect:
-        patchErrors(first, patch).size() == errors
+        compilation.errors() == []
+        verifyAll(compilation.generatedSourceFile('test.TheMapperImpl').get().getCharContent(true).toString()) {
+            it.contains('source.getSurname()')
+            it.contains('result.setName(name)')
+            it.contains('result.setSurname(surname)')
+        }
 
         where:
-        first       | errors
-        'lombok'    | 1
-        'percolate' | 0
+        first << ['lombok', 'percolate']
+    }
+
+    def 'a getter from a delegate is a second supplier as a handwritten one is, with #first first'() {
+        when:
+        def compilation = compileIn(first,
+                JavaFileObjects.forSourceLines('test.Surname',
+                        'package test;',
+                        'public interface Surname { String getSurname(); }'),
+                JavaFileObjects.forSourceLines('test.A',
+                        'package test;',
+                        'public class A { @lombok.experimental.Delegate private Surname surname; ' +
+                                'public String getName() { return "n"; } }'),
+                JavaFileObjects.forSourceLines('test.B',
+                        'package test;',
+                        'public class B { public String getSurname() { return "s"; } }'),
+                JavaFileObjects.forSourceLines('test.Target',
+                        'package test;',
+                        'public class Target { public Target(String name, String surname) {} }'),
+                JavaFileObjects.forSourceLines('test.TheMapper',
+                        'package test;',
+                        '@io.github.joke.percolate.Mapper',
+                        'public interface TheMapper {',
+                        '    @io.github.joke.percolate.MapAll(source = "a")',
+                        '    @io.github.joke.percolate.MapAll(source = "b")',
+                        '    Target map(A a, B b);',
+                        '}'))
+        def errors = compilation.errors().collect { summary(it.getMessage(null)) }
+
+        then:
+        0 * _
+
+        expect:
+        errors.size() == 1
+        errors.first().startsWith(
+                'map(test.A,test.B): more than one @MapAll supplies \'surname\' (a.surname, b.surname)')
+
+        where:
+        first << ['lombok', 'percolate']
+    }
+
+    def 'a nullable mark that Lombok puts on a getter is read, with #first first'() {
+        when:
+        def compilation = compileIn(first,
+                JavaFileObjects.forSourceLines('test.Source',
+                        'package test;',
+                        'public class Source { ' +
+                                '@lombok.Getter(onMethod_ = @org.jspecify.annotations.Nullable) ' +
+                                'private String name; }'),
+                JavaFileObjects.forSourceLines('test.Target',
+                        'package test;',
+                        'public class Target { public Target(String name) {} }'),
+                JavaFileObjects.forSourceLines('test.TheMapper',
+                        'package test;',
+                        '@io.github.joke.percolate.Mapper',
+                        'public interface TheMapper {',
+                        '    @io.github.joke.percolate.Map(target = "name", source = "source.name")',
+                        '    Target map(Source source);',
+                        '}'))
+        def errors = compilation.errors().collect { summary(it.getMessage(null)) }
+
+        then:
+        0 * _
+
+        expect:
+        errors.size() == 1
+        errors.first().startsWith(
+                'the source of the target \'name\' in map(test.Source) can be null, but the target is not @Nullable')
+
+        where:
+        first << ['lombok', 'percolate']
     }
 
     private static List<String> patchErrors(final String first, final String patch) {
@@ -230,6 +324,14 @@ class SameModuleLombokSpec extends Specification {
                         '    @io.github.joke.percolate.MapAll(source = "patch", over = "person")',
                         '    Human map(Person person, Patch patch);',
                         '}')).errors().collect { summary(it.getMessage(null)) }
+    }
+
+    private static Compilation compileIn(final String first, final JavaFileObject... sources) {
+        def lombok = lombok()
+        def percolate = new PercolateProcessor()
+        Compiler.javac()
+                .withProcessors(first == 'lombok' ? [lombok, percolate] : [percolate, lombok])
+                .compile(sources)
     }
 
     private static List<String> errorsOf(final List<String> targets, final String... types) {

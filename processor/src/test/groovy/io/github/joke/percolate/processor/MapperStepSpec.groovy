@@ -2,6 +2,7 @@ package io.github.joke.percolate.processor
 
 import com.google.common.collect.ImmutableSetMultimap
 import io.github.joke.percolate.processor.internal.stages.dump.GraphDumpWriter
+import io.github.joke.percolate.processor.lombok.LombokRounds
 import io.github.joke.percolate.processor.test.FakeElements
 import io.github.joke.percolate.spi.Subjects
 import spock.lang.Specification
@@ -35,9 +36,10 @@ class MapperStepSpec extends Specification {
     HiddenAnnotationCheck hiddenAnnotationCheck = Mock()
     GraphDumpWriter graphDumpWriter = Mock()
     SourceTypes sourceTypes = new SourceTypes()
+    LombokRounds lombokRounds = new LombokRounds(false)
     @Subject
-    MapperStep step =
-            new MapperStep(pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes)
+    MapperStep step = new MapperStep(
+            pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes, lombokRounds)
 
     def 'annotations exposes only the @Mapper annotation type'() {
         when:
@@ -140,6 +142,24 @@ class MapperStepSpec extends Specification {
 
         expect:
         step.pending == [PERSON_MAPPER_FQN] as Set
+    }
+
+    def 'no mapper runs at the end of a round while Lombok is not done'() {
+        def mapper = mapperType()
+        LombokRounds waiting = Mock()
+        def waitingStep = new MapperStep(
+                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes, waiting)
+
+        when:
+        waitingStep.process(ImmutableSetMultimap.of(MAPPER_FQN, mapper))
+        waitingStep.endRound([mapper] as Set)
+
+        then:
+        1 * waiting.isDone([mapper] as Set) >> false
+        0 * _
+
+        expect:
+        waitingStep.pending == [PERSON_MAPPER_FQN] as Set
     }
 
     def 'flushDeferredDiagnostics runs each pending mapper one last time and flushes what it records then'() {
@@ -294,7 +314,8 @@ class MapperStepSpec extends Specification {
     def 'a pending mapper whose type is #state waits'() {
         def mapper = mapperType()
         MapperStep spied = Spy(constructorArgs: [
-                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes])
+                pipeline, diagnosticEmitter, elements, hiddenAnnotationCheck, graphDumpWriter, sourceTypes,
+                lombokRounds])
         spied.pending.add(PERSON_MAPPER_FQN)
 
         when:

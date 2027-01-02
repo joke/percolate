@@ -5,6 +5,7 @@ import com.google.common.collect.ImmutableSet;
 import com.google.common.collect.ImmutableSetMultimap;
 import io.github.joke.percolate.Mapper;
 import io.github.joke.percolate.processor.internal.stages.dump.GraphDumpWriter;
+import io.github.joke.percolate.processor.lombok.LombokRounds;
 import jakarta.inject.Inject;
 import jakarta.inject.Singleton;
 import java.util.LinkedHashMap;
@@ -24,8 +25,8 @@ import static java.util.Objects.requireNonNull;
 import static java.util.stream.Collectors.toUnmodifiableList;
 
 // The single Step for @Mapper types and the sole round-aware component (stages stay round-agnostic). The step only
-// records the name of each mapper. At the end of a round it runs the Pipeline for each pending mapper and classifies
-// the outcome:
+// records the name of each mapper. At the end of a round it runs the Pipeline for each pending mapper, once
+// LombokRounds says that the classes are complete, and classifies the outcome:
 //
 //   contract error (the mapper is scarred — bad @Map, duplicate target, unknown source): consume; never
 //           defer, since a typo is wrong in every round
@@ -53,6 +54,8 @@ final class MapperStep implements Step {
 
     // The types that were a root type of a round, and thus come from source.
     private final SourceTypes sourceTypes;
+
+    private final LombokRounds lombokRounds;
 
     // The mappers that are not consumed yet, by qualified name.
     private final Set<String> pending = new LinkedHashSet<>();
@@ -121,13 +124,15 @@ final class MapperStep implements Step {
         return validateElement(type);
     }
 
-    // Ends the round: runs the pending mappers, and checks, for each mapper that is not pending, the classes
-    // that it read. The types that come from source are known only when a round ends (design D6 of change
-    // align-nullness-with-jspecify).
+    // Ends the round: runs the pending mappers if the classes are complete, and checks, for each mapper that is not
+    // pending, the classes that it read. The types that come from source are known only when a round ends (design D6 of
+    // change align-nullness-with-jspecify).
     @VisibleForTesting
     void endRound(final Set<TypeElement> rootTypes) {
         sourceTypes.add(rootTypes);
-        runPending();
+        if (lombokRounds.isDone(rootTypes)) {
+            runPending();
+        }
         final var finished = unchecked.keySet().stream()
                 .filter(fqn -> !pending.contains(fqn))
                 .collect(toUnmodifiableList());

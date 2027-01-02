@@ -3,6 +3,7 @@ package io.github.joke.percolate.architecture
 import com.netflix.nebula.archrules.core.Runner
 import io.github.joke.percolate.outside.OutsiderTouchesEngineInternals
 import io.github.joke.percolate.processor.declaration.DeclarationReadsRawAnnotation
+import io.github.joke.percolate.processor.lombok.LombokReadsRawAnnotation
 import io.github.joke.percolate.processor.violators.EngineReadsRawAnnotation
 import io.github.joke.percolate.processor.violators.ProcessorReadsMappingAnnotation
 import io.github.joke.percolate.spi.accessor.Accessor
@@ -49,6 +50,12 @@ class EngineEncapsulationRulesSpec extends Specification {
     def 'the declaration reader may read a raw annotation'() {
         expect:
         !Runner.check(EngineEncapsulationRules.ENGINE_READS_NO_RAW_ANNOTATION, DeclarationReadsRawAnnotation)
+                .hasViolation()
+    }
+
+    def 'the detection of Lombok may read a raw annotation'() {
+        expect:
+        !Runner.check(EngineEncapsulationRules.ENGINE_READS_NO_RAW_ANNOTATION, LombokReadsRawAnnotation)
                 .hasViolation()
     }
 

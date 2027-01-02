@@ -41,7 +41,14 @@ public class EngineEncapsulationRules implements ArchRulesService {
     /** Reads {@code @Mapper(uses)}: the declaration of what to generate, not a mapping instruction. */
     static final String DECLARATION_PACKAGE = ROOT + ".processor.declaration";
 
-    static final Set<String> ANNOTATION_READING_PACKAGES = Set.of(NULLABILITY_PACKAGE, DECLARATION_PACKAGE);
+    /**
+     * Looks only for annotations of Lombok, to decide in which round the classes can be read (change
+     * wait-for-lombok). It interprets no mapping.
+     */
+    static final String LOMBOK_PACKAGE = ROOT + ".processor.lombok";
+
+    static final Set<String> ANNOTATION_READING_PACKAGES =
+            Set.of(NULLABILITY_PACKAGE, DECLARATION_PACKAGE, LOMBOK_PACKAGE);
 
     static final String ELEMENT = "javax.lang.model.element.Element";
 
@@ -66,8 +73,9 @@ public class EngineEncapsulationRules implements ArchRulesService {
                     + "inside the processor — only @Mapper, which decides what to generate, stays core");
 
     /**
-     * D7/D13: annotation reading is confined to the readers (SPI-side), the nullability resolver and the
-     * reader of the {@code @Mapper} declaration. Every other engine class asks the SPI's own opaque surfaces instead.
+     * D7/D13: annotation reading is confined to the readers (SPI-side), the nullability resolver, the reader of the
+     * {@code @Mapper} declaration and the detection of Lombok. Every other engine class asks the SPI's own opaque
+     * surfaces instead.
      *
      * <p>The predicate tests the call target's owner with {@code isAssignableTo(Element)}, which resolves the
      * non-imported javax hierarchy off the classpath. Note that a receiver typed as {@code AnnotatedConstruct}
@@ -87,7 +95,8 @@ public class EngineEncapsulationRules implements ArchRulesService {
             .allowEmptyShould(true)
             .as("No engine class reads a raw annotation off an Element")
             .because("the engine interprets no annotation — reading one belongs to the DirectiveReaders, the "
-                    + "single nullability resolver and the @Mapper declaration reader, all outside the engine");
+                    + "single nullability resolver, the @Mapper declaration reader and the detection of Lombok, all "
+                    + "outside the engine");
 
     static final ArchRule EXTENSION_MAY_NOT_TOUCH_THE_GRAPH = noClasses()
             .that()
